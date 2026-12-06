@@ -1,1 +1,1 @@
-window.HEARTH_REPO = "hearthxz/hearth";
+window.HEARTH_REPO = "hearthxz/Hearth";

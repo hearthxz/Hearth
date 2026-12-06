@@ -56,3 +56,6 @@ Account tokens are stored in ~/.hearth/accounts.json (owner-only permissions whe
 ### 2.1.0
 - Right-click (or ⋯) on an instance: play, open folder, rename, duplicate, desktop shortcut, delete.
 - Windows installer + website + update prompts: see `SETUP-RELEASES.md`.
+
+### 2.1.1
+- One-click `publish.bat` for releases.

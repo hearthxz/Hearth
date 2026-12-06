@@ -12,11 +12,12 @@ You need a free GitHub account. GitHub hosts the download, the website and the u
 6. Run `release.bat`. GitHub builds `HearthSetup.exe` and publishes it. Send your friends the site link.
 
 ## Every time you change something
-1. Raise `VERSION` in `common.py` (for example 2.1.0 → 2.1.1).
-2. Add a `## 2.1.1` section at the top of `CHANGELOG.md` – this becomes the update message people see.
-3. Run `release.bat`.
+1. Extract the new zip over your Hearth folder (it already has the new version number and changelog).
+2. Double-click `publish.bat`.
 
-People who already have Hearth are asked the next time they open it (Update now / Later). The website's download button and version always show the newest release.
+That's it. It uploads the changes and starts the build; about 5 minutes later the website shows the new version and everyone with Hearth is asked to update (Update now / Later).
+
+If you make your own edits: raise `VERSION` in `common.py` and add a `## <version>` section at the top of `CHANGELOG.md` first.
 
 ## Making the installer yourself (optional)
 Install Inno Setup 6 (free), then run `build-installer.bat`. Result: `installer-out\HearthSetup.exe`.

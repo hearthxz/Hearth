@@ -2,6 +2,9 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 2.1.1
+- Faster releases for the maintainer (one-click publish). No changes to how Hearth works.
+
 ## 2.1.0
 - Right-click any instance (or use the ⋯ button) to play, open its folder, rename, duplicate, add a desktop shortcut or delete it.
 - Proper Windows installer with Start Menu and desktop shortcuts and an uninstaller.
