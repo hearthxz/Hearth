@@ -15,6 +15,7 @@ from pathlib import Path
 import auth, mclaunch, packs as P
 import common
 import updater
+import presence
 from common import APP, HOME, PACKS, SKINS, cfg
 
 SLUG_RE = P.SLUG_RE
@@ -109,7 +110,7 @@ def game_ready(g):
         minimize_window()
     elif mode == "close":
         busy = any(pr.poll() is None for pr in P.procs.values())
-        if busy or not close_window():                      # a server is running: keep Hearth alive
+        if busy or presence_wanted() or not close_window():  # a server runs / Discord activity is on: keep Hearth alive
             minimize_window()
 
 
@@ -221,6 +222,67 @@ def stop_game(key):
         g["proc"].terminate()
 
 
+# ------------------------------------------------------- Discord Rich Presence
+UI_ACT = {"page": "home", "slug": "", "name": ""}      # what the UI is showing (sent by ui.html)
+_NAMES = {}                                            # slug -> (name, mc, loader, fetched_at)
+UI_PAGES = ("home", "library", "discover", "downloads", "servers", "account", "settings", "instance", "detail")
+
+
+def presence_wanted():
+    """True while Discord activity is switched on and has a usable Application ID."""
+    return presence.settings()["on"] and bool(presence.app_id())
+
+
+def _meta(slug):
+    hit = _NAMES.get(slug)
+    if not hit or time.time() - hit[3] > 30:
+        try:
+            m = P.read_meta(slug)
+            hit = (str(m.get("name") or slug), str(m.get("mc") or ""), str(m.get("loader") or ""), time.time())
+        except Exception:
+            hit = (slug, "", "", time.time())
+        _NAMES[slug] = hit
+    return hit
+
+
+def presence_activity():
+    """What Discord should show right now (None = nothing). Never includes your account name or IPs."""
+    s = presence.settings()
+    names = s["pack"]
+    live = [(g["t0"], k) for k, g in games.items() if game_running(k)]
+    if live:                                            # playing (offline / Hearth sign-in launches only)
+        t0, key = max(live)
+        slug, vanilla = key.split(":")[0], key.endswith(":vanilla")
+        name, mc, loader, _ = _meta(slug)
+        if names:
+            details = "Playing vanilla Minecraft" if vanilla else f"Playing {name}"
+            state = " · ".join(x for x in (f"Minecraft {mc}" if mc else "", "" if vanilla else loader.capitalize()) if x)
+        else:
+            details, state = "Playing Minecraft", None
+        return presence.build(details, state, t0 if s["time"] else None)
+    srv = [k for k, pr in P.procs.items() if pr.poll() is None]
+    if srv and s["server"]:
+        return presence.build("Hosting a modded server", _meta(srv[0])[0] if names else None, None)
+    if not s["browse"]:
+        return presence.build("Using Hearth", "Modded Minecraft launcher", START if s["time"] else None)
+    page, state = UI_ACT["page"], "Modded Minecraft launcher"
+    details = {"home": "On the home screen", "library": "Browsing their library", "discover": "Discovering modpacks",
+               "downloads": "Checking downloads", "servers": "Managing home servers", "account": "Managing their account",
+               "settings": "Tweaking settings"}.get(page, "Using Hearth")
+    if page == "detail" and names and UI_ACT["name"]:
+        details, state = f"Looking at {UI_ACT['name']}", "Browsing on Hearth"
+    elif page == "detail":
+        details = "Looking at a project"
+    elif page == "instance" and names and SLUG_RE.match(UI_ACT["slug"] or ""):
+        details = f"Managing {_meta(UI_ACT['slug'])[0]}"
+    elif page == "instance":
+        details = "Managing an instance"
+    return presence.build(details, state, START if s["time"] else None)
+
+
+START = int(time.time())
+
+
 def packs_view():
     out = P.list_packs()
     for p in out:
@@ -273,7 +335,8 @@ def state():
             "ram_total": round(P.total_ram_gb(), 1), "ram_rec": P.recommended_server_ram(),
             "java_warn": not c.get("auto_java", True) and not c.get("java_path") and mclaunch.java_major() == 0,
             "settings": P.get_settings(), "lan_ip": P.lan_ip(), "data_dir": str(HOME),
-            "accounts": auth.public_accounts(), "login": dict(auth.login), "version": common.VERSION}
+            "accounts": auth.public_accounts(), "login": dict(auth.login), "version": common.VERSION,
+            "presence": presence.presence.status()}
 
 
 OPEN_HOSTS = ("microsoft.com", "aka.ms", "portal.azure.com", "console.curseforge.com", "adoptium.net",
@@ -526,6 +589,12 @@ class H(BaseHTTPRequestHandler):
                 P.clear_bg()
             elif p == "/api/settings":
                 P.save_settings(b)
+                if "rpc" in b or "discord_app_id" in b:
+                    presence.presence.refresh()
+            elif p == "/api/presence/ui":
+                if b.get("page") in UI_PAGES:
+                    UI_ACT.update(page=b["page"], slug=slug, name=presence.text(b.get("name"), 80) or "")
+                    presence.presence.wake.set()
             elif p == "/api/pack/settings":
                 P.save_pack_settings(slug, b)
             elif p == "/api/props":
@@ -687,7 +756,9 @@ def _main():
         except IndexError:
             pass
     print(f"{APP} running at {url}")
+    presence.presence.start(presence_activity)        # idle unless "Discord activity" is switched on
     run_window(url)
+    presence.presence.stop()
     P.stop_all_servers()                     # closing the window saves worlds and exits cleanly
 
 

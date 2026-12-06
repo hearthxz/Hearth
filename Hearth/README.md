@@ -65,3 +65,6 @@ Account tokens are stored in ~/.hearth/accounts.json (owner-only permissions whe
 
 ### 2.3.0
 - Home screen, live server dashboard (RAM/CPU/ping/players), status bar, Ctrl+K palette, library search/sort/list view.
+
+### 2.4.0
+- Discord activity (Settings > Discord activity, off by default): show the pack you play or browse on your Discord profile. Needs a Discord Application ID, see CHANGELOG.

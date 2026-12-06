@@ -311,6 +311,9 @@ function avatar(p,size){const bg=p.icon?`url("${p.icon}")`:`linear-gradient(135d
   return el('div',{class:'av '+(size||''),style:`background-image:${bg}`},p.icon?'':p.name.trim().charAt(0).toUpperCase())}
 const LN={vanilla:'Vanilla',fabric:'Fabric',quilt:'Quilt',forge:'Forge',neoforge:'NeoForge'};
 const go=(page,x)=>{route={page,...x};render()};
+let rpcOn=0,rpcName='';
+function rpcAct(){const r=S.settings.rpc;if(!r||!r.on)return;fetch('/api/presence/ui',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page:route.page,slug:route.slug||'',name:rpcName})}).catch(()=>{})}
+function rpcSync(){const r=S.settings.rpc,on=!!(r&&r.on);if(on&&!rpcOn)rpcAct();rpcOn=on?1:0;const e=$('rpcst');if(e){const p=S.presence||{state:'off'};e.textContent=({off:'Off',no_id:'Needs a Discord Application ID (enter it below)',waiting:'Waiting for the Discord app \u2013 open Discord on this PC',connected:'Connected to Discord',error:'Discord problem: '+(p.detail||'unknown')})[p.state]||'';e.style.color=p.state==='connected'?'var(--ok,#4ade80)':p.state==='error'?'var(--bad)':''}}
 
 /* ---------------- skins drawing ---------------- */
 const imgs={};const loadImg=src=>imgs[src]||(imgs[src]=new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src}));
@@ -399,6 +402,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   w.append(el('button',{class:'back',onclick:back},icon('back'),ctx&&ctx.slug?'Back to mods':'Discover'),el('div',{id:'dhead'},el('p',{class:'mut'},'Loading…')));
   const d=await gj(`/api/detail?src=${src}&id=${encodeURIComponent(id)}&kind=${kind}`);if(route.page!=='detail'||route.id!==id)return;
   if(d.error){$('dhead').replaceChildren(el('div',{class:'sec'},el('p',{style:'color:var(--bad)'},d.error),(/key|rejected/i.test(d.error)?btn('Open Settings',()=>go('settings')):null)));return}
+  rpcName=d.name||'';rpcAct();
   const num=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(n);
   const installed=()=>kind==='mod'?pk(ctx&&ctx.slug)?.added_ids.includes(src==='curseforge'?'cf:'+d.id:d.id):S.packs.some(p=>p.name===d.name);
   const act=el('div',{style:'text-align:right'});
@@ -412,7 +416,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   const side=el('div',{class:'sec kv'},kv('Downloads',d.downloads.toLocaleString()),kv(d.src==='modrinth'?'Followers':'Likes',d.followers?d.followers.toLocaleString():''),kv('Updated',d.updated),kv('Created',d.created),kv('By',d.authors.join(', ')),kv('Loaders',d.loaders.map(l=>LN[l]||l)),kv('Minecraft',d.versions.slice(0,14).concat(d.versions.length>14?['+'+(d.versions.length-14)+' more']:[])),kv('Categories',d.categories),kv('License',d.license),
     d.links.length?el('div',{},el('div',{class:'k'},'Links'),el('div',{style:'display:grid;gap:6px'},d.links.map(([l,u])=>el('a',{href:'#',style:'display:inline-flex;gap:6px;align-items:center',onclick:e=>{e.preventDefault();openUrl(u)}},icon('ext'),l)))):null);
   $('dhead').replaceChildren(el('div',{class:'dhead'},avatar({name:d.name,icon:d.icon},'lg'),el('div',{class:'t'},el('h1',{},d.name),el('div',{class:'mut'},d.summary)),act),tbar,el('div',{class:'dbody'},content,side))}
-function render(){stopDash();$('view').replaceChildren(el('div',{class:'wrap enter',id:'wrap'}));({home:pHome,library:pLibrary,discover:pDiscover,servers:pServers,account:pAccount,settings:pSettings,instance:pInstance,downloads:pDownloads,detail:pDetail})[route.page]();renderRail();$('view').scrollTop=0}
+function render(){stopDash();$('view').replaceChildren(el('div',{class:'wrap enter',id:'wrap'}));({home:pHome,library:pLibrary,discover:pDiscover,servers:pServers,account:pAccount,settings:pSettings,instance:pInstance,downloads:pDownloads,detail:pDetail})[route.page]();renderRail();$('view').scrollTop=0;rpcName='';rpcAct()}
 
 /* ---------------- shared forms ---------------- */
 function ramSlider(label,mb,hint){const max=Math.max(2,Math.floor(S.ram_total*2)/2);
@@ -861,7 +865,17 @@ function pSettings(){const st=S.settings;loadJavas();
       return el('label',{class:'row2',style:'cursor:pointer'},el('div',{},el('b',{},'Reduced effects'),el('div',{class:'mut'},'Turns off animations and blur. Pick this if Hearth ever feels choppy on an older PC.')),c)})()),
     sec('When Minecraft has started',(()=>{let al=st.after_launch||'keep';const sg=el('div',{class:'seg'});
       const dr=()=>sg.replaceChildren(...[['keep','Keep Hearth open'],['minimize','Minimize Hearth'],['close','Close Hearth']].map(([k,l])=>el('button',{class:al===k?'on':'',onclick:()=>{al=k;st.after_launch=k;dr();post('/api/settings',{after_launch:k})}},l)));dr();
-      return el('div',{},el('div',{class:'mut',style:'margin-bottom:12px'},'What Hearth does once the game reaches its main menu. Applies when Hearth starts the game (Offline or Hearth sign-in). If a server is running, Hearth only minimizes so the server keeps going.'),sg)})()),
+      return el('div',{},el('div',{class:'mut',style:'margin-bottom:12px'},'What Hearth does once the game reaches its main menu. Applies when Hearth starts the game (Offline or Hearth sign-in). If a server is running, or Discord activity is on, Hearth only minimizes so the server / your Discord status keeps going.'),sg)})()),
+    sec('Discord activity',(()=>{const R=()=>S.settings.rpc||{};
+      const dim=()=>{box.style.opacity=R().on?'':'.45';box.style.pointerEvents=R().on?'':'none'};
+      const tg=(k,t,d,main)=>{const c=el('input',{type:'checkbox',class:'sw',onchange:()=>{S.settings.rpc={...R(),[k]:c.checked};dim();post('/api/settings',{rpc:{[k]:c.checked}}).then(()=>{if(c.checked||k!=='on')rpcAct()})}});c.checked=!!R()[k];return el('label',{class:'row2',style:'cursor:pointer;margin-top:'+(main?'0':'10px')},el('div',{},el('b',{},t),el('div',{class:'mut'},d)),c)};
+      const box=el('div',{},tg('pack','Show modpack names','Which pack you are playing or looking at. Off = just \u201cPlaying Minecraft\u201d.'),tg('time','Show elapsed time','The \u201c12:34 elapsed\u201d counter.'),tg('browse','Show what I am browsing in Hearth','Discover, Library, Servers\u2026 Off = just \u201cUsing Hearth\u201d.'),tg('server','Show when I host a server','\u201cHosting a modded server\u201d, plus the pack name if names are on. Off by default.'));
+      const idi=el('input',{value:st.discord_app_id||'',placeholder:'Discord Application ID (numbers only)',spellcheck:false,style:'width:100%',onchange:()=>{post('/api/settings',{discord_app_id:idi.value.trim()}).then(r=>{if(r&&r.ok)toast('Saved')})}});
+      const stt=el('div',{id:'rpcst',class:'mut',style:'margin-top:10px;font-weight:600'});setTimeout(rpcSync,0);dim();
+      return el('div',{},tg('on','Show my activity on Discord','Shows what you play in Hearth on your Discord profile. Off by default; nothing is ever sent anywhere except your own Discord app on this PC. Never shows your name or IP address.',true),stt,el('div',{style:'height:6px'}),box,
+        el('div',{class:'mut',style:'margin-top:12px'},'Discord must be open on this PC. Gameplay is only detected when Hearth starts the game itself (Offline or Hearth sign-in) \u2013 not for the official Minecraft Launcher hand-off. Hearth has to stay open for this to work, so while it\u2019s on, \u201cClose Hearth\u201d above minimizes instead.'),
+        el('h3',{class:'sub',style:'margin-top:16px'},'Application ID'),el('div',{class:'mut',style:'margin-bottom:6px'},'Create a free app at discord.com/developers/applications and paste its Application ID here (upload an image named \u201chearth\u201d under Rich Presence \u2192 Art Assets for the icon).'),idi,
+        el('div',{class:'acts'},btn('Open Discord Developer Portal',()=>openUrl('https://discord.com/developers/applications'),'sm')))})()),
     sec('About',(()=>{const c=el('input',{type:'checkbox',class:'sw',onchange:()=>{S.settings.update_check=c.checked;post('/api/settings',{update_check:c.checked})}});c.checked=st.update_check!==false;
       return el('div',{},el('div',{class:'row2',style:'margin-bottom:12px'},el('div',{},el('b',{},'Hearth '+(S.version||'')),el('div',{class:'mut'},'Always asks before updating – never installs on its own.')),btn('Check for updates',()=>appUpdate(true),'','dl')),
         el('label',{class:'row2',style:'cursor:pointer'},el('div',{},el('b',{},'Check for updates when Hearth starts'),el('div',{class:'mut'},'You’ll be asked before anything is downloaded.')),c))})()),
@@ -899,7 +913,7 @@ let lastTheme='';
 function syncTheme(){const t=JSON.stringify(S.settings.theme||{});if(t!==lastTheme&&!document.activeElement?.matches('input[type=color]')){lastTheme=t;applyTheme(S.settings.theme)}}
 async function poll(){const a=sig();S=await gj('/api/state');syncTheme();document.documentElement.classList.toggle('lite',!!S.settings.lite);showJobs();auSync();
   const w=$('warn');w.style.display=S.java_warn?'block':'none';w.textContent='Java was not found and automatic download is off. Turn it on in Settings, or choose a Java path.';
-  if(route.page==='downloads')drawDownloads();
+  if(route.page==='downloads')drawDownloads();rpcSync();
   if(sig()!==a){const pg=route.page;if(pg==='home'||pg==='library'||pg==='servers'||pg==='account')render();else if(pg==='discover'){draw(0)}else if(pg==='instance'){if(!pk(route.slug))go('library');else{hero();if(['overview','server','settings','mods','smods','add'].includes(route.tab)&&route.tab!=='settings'&&!document.activeElement.matches('input,textarea,select'))tab()}}renderRail()}
   else renderRail();
   if(route.page==='instance'){if(!$('hero')?.children.length)hero();glog();slog()}}

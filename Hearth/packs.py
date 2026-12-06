@@ -8,7 +8,7 @@ from pathlib import Path
 from common import (APP, HOME, PACKS, CACHE, CFG, SHARED, UA, SSL_CTX, http, HttpError, download, sha1_of,
                     safe_path, cfg, save_cfg, CTL, Cancelled, ctl_start, ctl_end, bound_key, checkpoint, bind_job,
                     register_cleanup)
-import mclaunch, sysmon
+import mclaunch, sysmon, presence
 from mclaunch import java_major, ensure_java, _jv
 
 SKIP_ON_SERVER = {"resourcepacks", "shaderpacks", "options.txt", "optionsof.txt",
@@ -852,6 +852,7 @@ def get_settings():
             "update_check": c.get("update_check", True),
             "after_launch": c.get("after_launch", "keep"),
             "lib_sort": c.get("lib_sort", "recent"), "lib_view": c.get("lib_view", "grid"),
+            "rpc": presence.settings(), "discord_app_id": c.get("discord_app_id", ""),
             "default_play_ram_mb": default_play_ram_mb()}
 
 
@@ -886,6 +887,15 @@ def save_settings(b):
         c["after_launch"] = b["after_launch"]
     if "update_check" in b:
         c["update_check"] = bool(b["update_check"])
+    if isinstance(b.get("rpc"), dict):                      # Discord activity: only known bool keys
+        cur = presence.settings()
+        cur.update({k: bool(v) for k, v in b["rpc"].items() if k in presence.DEFAULTS})
+        c["rpc"] = cur
+    if "discord_app_id" in b:
+        did = str(b["discord_app_id"] or "").strip()
+        if did and not (did.isdigit() and 15 <= len(did) <= 25):
+            raise ValueError("A Discord Application ID is a long number, like 1234567890123456789")
+        c["discord_app_id"] = did
     if "lite" in b:
         c["lite"] = bool(b["lite"])
     if b.get("cf_key_clear"):

@@ -2,6 +2,12 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 2.4.0
+- New: Discord activity. Show what you are playing or looking at in Hearth on your Discord profile (off by default; turn it on in Settings, Discord activity). Choose whether pack names, the elapsed timer, what you browse and hosted servers are shown. It never shows your username or IP address.
+- Gameplay is shown when Hearth starts the game itself (Offline or Hearth sign-in). It can't be detected when you play through the official Minecraft Launcher hand-off.
+- Discord activity needs Hearth to stay open, so with it on, "Close Hearth" after launch minimizes instead (this also keeps your playtime recorded).
+- Discord must be running on the same PC; Hearth reconnects quietly if you start Discord later.
+
 ## 2.3.0
 - New Home screen: continue playing, your stats and anything running right now.
 - Live server dashboard: memory used, CPU, latency (ping), players online and graphs, updating every couple of seconds.
