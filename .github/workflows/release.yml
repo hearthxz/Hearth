@@ -1,0 +1,42 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+defaults:
+  run:
+    working-directory: Hearth
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check tag matches version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path common.py -Pattern '^VERSION\s*=\s*"(.+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match common.py VERSION $v" }
+          "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
+      - name: Build app
+        shell: cmd
+        run: |
+          py -m pip install -r requirements.txt
+          py -m PyInstaller --noconsole --noconfirm --name Hearth --icon assets\icon.ico --add-data "assets;assets" hearth.py
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION" installer\hearth.iss
+          $h = (Get-FileHash installer-out\HearthSetup.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  HearthSetup.exe" | Out-File -Encoding ascii installer-out\HearthSetup.exe.sha256
+          python tools/release_notes.py $env:VERSION | Out-File -Encoding utf8 notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Hearth ${{ env.VERSION }}
+          body_path: Hearth/notes.md
+          files: |
+            Hearth/installer-out/HearthSetup.exe
+            Hearth/installer-out/HearthSetup.exe.sha256
