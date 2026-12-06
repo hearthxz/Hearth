@@ -3,7 +3,7 @@ import hashlib, json, os, re, shutil, ssl, sys, threading, time, urllib.error, u
 from pathlib import Path
 
 APP = "Hearth"
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 HOME = Path.home() / ".hearth"
 PACKS, CACHE, SHARED = HOME / "packs", HOME / "cache", HOME / "shared"
 JAVAS, SKINS = HOME / "java", HOME / "skins"

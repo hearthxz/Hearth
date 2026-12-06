@@ -176,13 +176,44 @@ input[type=color]{width:38px;height:30px;padding:0;border:0;background:none;curs
 html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important}html.lite #bgl i{filter:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:760px){#rail{width:64px}.rb{width:52px;font-size:0}#view{padding:20px 16px}.form{grid-template-columns:1fr}}
+
+/* ---- v2.3 ---- */
+#rail{overflow-y:auto;scrollbar-width:none}#rail::-webkit-scrollbar{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:12px}
+.tile{background:var(--s2);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0}
+.tile .tl{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}
+.tile .tv{font-size:26px;font-weight:750;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile .ts{min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.ok .tv{color:var(--gr)}.tile.warn .tv{color:var(--ac2)}.tile.bad .tv{color:var(--bad)}
+.meter{height:5px;border-radius:5px;background:var(--s3);margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);transition:transform .5s cubic-bezier(.2,.7,.2,1);background:linear-gradient(90deg,var(--gr2),var(--gr));will-change:transform}
+.meter.warn i{background:linear-gradient(90deg,#d99a1f,var(--ac2))}.meter.bad i{background:linear-gradient(90deg,#d13b3b,var(--bad))}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+.chart{background:var(--s2);border:1px solid var(--ln);border-radius:14px;padding:12px 14px}.chart .row2{margin-bottom:8px}
+.spark{height:70px}.spark svg{width:100%;height:100%;display:block;overflow:visible}
+.live{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.dotl.start{background:var(--ac2);box-shadow:0 0 9px var(--ac2);animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+.cont{display:flex;gap:22px;align-items:center;padding:26px;border-radius:22px;border:1px solid var(--ln);flex-wrap:wrap;background:radial-gradient(800px 260px at 0% 0%,color-mix(in srgb,var(--cc,var(--ac)) 26%,transparent),transparent),var(--s1)}
+.card.inst{position:relative;overflow:hidden}
+.card.inst::before{content:'';position:absolute;inset:0 0 auto 0;height:74px;background:linear-gradient(180deg,color-mix(in srgb,var(--cc) 20%,transparent),transparent);pointer-events:none}
+.grid>.card{animation:rise .38s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0)*40ms)}
+.tools{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.lrow{display:flex;gap:14px;align-items:center;padding:10px 8px;border-top:1px solid var(--ln);cursor:pointer;border-radius:10px;transition:background .15s}.lrow:first-child{border-top:0}.lrow:hover{background:var(--s2)}
+.ck{width:min(620px,92vw);background:var(--s1);border:1px solid var(--ln2);border-radius:18px;overflow:hidden;box-shadow:0 30px 80px #000c;animation:pop .14s ease}
+.ck input{width:100%;border:0;border-bottom:1px solid var(--ln);border-radius:0;padding:17px 22px;font-size:16px;background:transparent}
+.ck .it{display:flex;gap:12px;align-items:center;padding:10px 22px;cursor:pointer}.ck .it.on{background:var(--s3)}.ck .it .mut{margin-left:auto}
+.ck .none{padding:22px;color:var(--mut);text-align:center}.ck .hint{padding:8px 22px;border-top:1px solid var(--ln);color:var(--mut);font-size:12px}
+#sb{display:none;gap:8px;align-items:center;padding:6px 14px;border-top:1px solid var(--ln);background:var(--s1);font-size:12.5px;flex-wrap:wrap}#sb.on{display:flex}
+.sbi{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--s2);border-radius:20px;padding:4px 12px;cursor:pointer;color:var(--fg)}.sbi:hover{background:var(--s3)}
+button:focus-visible,.card:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 </style>
 <div id=app>
 <nav id=rail></nav>
-<main><div id=warn></div><div id=view></div></main></div>
+<main><div id=warn></div><div id=view></div><div id=sb></div></main></div>
 <div id=bgl><i></i></div><div id=splash><div class=in><div class=lg><div class=ring></div><img src=/icon.png></div><div class=t>HEARTH</div><div class=s>Warming up…</div><div class=b><i></i></div></div></div><div id=toasts></div><datalist id=javas></datalist>
 <script>
 const IC={
+home:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
 library:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
 discover:'<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
 servers:'<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/>',
@@ -201,7 +232,7 @@ for(const m of ['replaceChildren','append']){const o=Element.prototype[m];Elemen
 function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.innerHTML=IC[n];return s}
 const el=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x.startsWith('on'))e[x]=function(ev){v.call(this,ev)};else if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(v!==false&&v!=null)e.setAttribute(x,v===true?'':v)}k.flat(9).forEach(c=>c!=null&&c!==false&&e.append(c));return e};
 const gj=u=>fetch(u).then(r=>r.json());
-let S={packs:[],jobs:[],settings:{},accounts:{accounts:[]},login:{status:'idle'},ram_total:8,ram_rec:2},route={page:'library'},javaLoaded=false;
+let S={packs:[],jobs:[],settings:{},accounts:{accounts:[]},login:{status:'idle'},ram_total:8,ram_rec:2},route={page:'home'},javaLoaded=false;
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(j=>{if(j.error)toast(j.error,1);return j}).finally(()=>poll());
 const pk=s=>S.packs.find(p=>p.slug===s);
 const acct=()=>S.accounts.accounts.find(a=>a.uuid===S.accounts.active);
@@ -297,11 +328,12 @@ function headCanvas(src,cls){const cv=el('canvas',{class:cls||'head',width:8,hei
   loadImg(src).then(i=>{const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(i,8,8,8,8,0,0,8,8);c.drawImage(i,40,8,8,8,0,0,8,8)}).catch(()=>{});return cv}
 
 /* ---------------- rail ---------------- */
-const NAV=[['library','library','Library'],['discover','discover','Discover'],['downloads','dl','Downloads'],['servers','servers','Servers']];
+const NAV=[['home','home','Home'],['library','library','Library'],['discover','discover','Discover'],['downloads','dl','Downloads'],['servers','servers','Servers']];
 const activeJobs=()=>S.jobs.filter(j=>!j.done&&j.active!==false);
 function renderRail(){const a=acct(),live=S.packs.some(p=>p.running);
   $('rail').replaceChildren(el('img',{class:'logo',src:'/icon.png'}),
     ...NAV.map(([id,ic,l])=>el('button',{class:'rb'+((route.page===id||(id==='library'&&route.page==='instance')||(id==='discover'&&route.page==='detail'))?' on':''),onclick:()=>go(id),title:l},icon(ic),l,id==='servers'&&live?el('span',{class:'dot'}):null,id==='downloads'&&activeJobs().length?el('span',{class:'cnt'},activeJobs().length):null)),
+    el('button',{class:'rb',onclick:openPalette,title:'Search (Ctrl+K)'},icon('search'),'Search'),
     el('div',{class:'sp'}),
     el('button',{class:'rb mus'+((S.settings.audio||{music:true}).music?' lit':''),id:'musbtn',title:'Music on / off',onclick:()=>{const a=Object.assign({ui:true,uivol:60,music:true,mvol:25},S.settings.audio||{});a.music=!a.music;S.settings.audio=a;post('/api/settings',{audio:a});auSync()}},icon((S.settings.audio||{music:true}).music?'vol':'mute'),'Music'),
     el('button',{class:'rb'+(route.page==='settings'?' on':''),onclick:()=>go('settings'),title:'Settings'},icon('settings'),'Settings'),
@@ -380,7 +412,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   const side=el('div',{class:'sec kv'},kv('Downloads',d.downloads.toLocaleString()),kv(d.src==='modrinth'?'Followers':'Likes',d.followers?d.followers.toLocaleString():''),kv('Updated',d.updated),kv('Created',d.created),kv('By',d.authors.join(', ')),kv('Loaders',d.loaders.map(l=>LN[l]||l)),kv('Minecraft',d.versions.slice(0,14).concat(d.versions.length>14?['+'+(d.versions.length-14)+' more']:[])),kv('Categories',d.categories),kv('License',d.license),
     d.links.length?el('div',{},el('div',{class:'k'},'Links'),el('div',{style:'display:grid;gap:6px'},d.links.map(([l,u])=>el('a',{href:'#',style:'display:inline-flex;gap:6px;align-items:center',onclick:e=>{e.preventDefault();openUrl(u)}},icon('ext'),l)))):null);
   $('dhead').replaceChildren(el('div',{class:'dhead'},avatar({name:d.name,icon:d.icon},'lg'),el('div',{class:'t'},el('h1',{},d.name),el('div',{class:'mut'},d.summary)),act),tbar,el('div',{class:'dbody'},content,side))}
-function render(){$('view').replaceChildren(el('div',{class:'wrap enter',id:'wrap'}));({library:pLibrary,discover:pDiscover,servers:pServers,account:pAccount,settings:pSettings,instance:pInstance,downloads:pDownloads,detail:pDetail})[route.page]();renderRail();$('view').scrollTop=0}
+function render(){stopDash();$('view').replaceChildren(el('div',{class:'wrap enter',id:'wrap'}));({home:pHome,library:pLibrary,discover:pDiscover,servers:pServers,account:pAccount,settings:pSettings,instance:pInstance,downloads:pDownloads,detail:pDetail})[route.page]();renderRail();$('view').scrollTop=0}
 
 /* ---------------- shared forms ---------------- */
 function ramSlider(label,mb,hint){const max=Math.max(2,Math.floor(S.ram_total*2)/2);
@@ -441,15 +473,110 @@ function renameInstance(p){const n=el('input',{value:p.name,style:'width:100%'})
   modal('Rename instance',n,async()=>{const v=n.value.trim();if(!v){toast('Give it a name.',1);return false}const r=await post('/api/pack/settings',{slug:p.slug,name:v});if(r.error)return false;toast('Renamed')},'Rename');setTimeout(()=>{n.focus();n.select()},50)}
 function deleteInstance(p){modal('Delete “'+p.name+'”?',el('div',{},el('p',{style:'margin:0 0 8px'},'This removes its mods, settings'+(p.server_ready?', worlds and server':' and worlds')+' from this PC.'),el('p',{class:'mut',style:'margin:0'},'This can’t be undone. Back up anything you want to keep first.')),
   async()=>{const r=await post('/api/delete',{slug:p.slug});if(r.error)return false;toast('Deleted '+p.name);if(route.page==='instance')go('library')},'Delete','d')}
-function pLibrary(){const w=$('wrap');
-  w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Library'),el('p',{class:'sub'},'Your instances – modpacks and worlds of your own')),el('div',{class:'acts',style:'margin:0'},btn('Import',importMenu,'','upload'),btn('New instance',newInstance,'p','plus'))));
-  const cards=S.packs.map(p=>el('div',{class:'card hv',oncontextmenu:e=>{e.preventDefault();ctxMenu(e.clientX,e.clientY,instItems(p))},onclick:()=>go('instance',{slug:p.slug,tab:'overview'})},
-    el('div',{class:'pk'},avatar(p),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`Minecraft ${p.mc} · ${LN[p.loader]||p.loader}`))),
-    el('div',{style:'margin-top:12px'},p.src==='custom'?chip('Custom','o'):chip(p.src),chip(p.mods+' mods'),p.playtime_s?chip(ptime(p.playtime_s)):null,p.playing?chip('Playing','g'):null,p.server_ready?chip(p.running?'Server online':'Server','g'):null),
-    el('div',{class:'acts',style:'margin-top:6px'},p.playing?btn('Stop',e=>{e.stopPropagation();post('/api/game/stop',{slug:p.slug})},'sm d','stop'):btn('Play',e=>{e.stopPropagation();play(p,false)},'g sm','play'),btn('',e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();ctxMenu(r.left,r.bottom+4,instItems(p))},'sm ic','dots'))));
-  cards.push(el('div',{class:'card hv add',onclick:newInstance},icon('plus'),'Create your own instance'));
-  w.append(el('div',{class:'grid'},cards));
-  if(!S.packs.length)w.append(el('p',{class:'mut',style:'margin-top:18px'},'New here? Create an instance, or grab a ready-made modpack from Discover.'))}
+
+/* ---------------- v2.3: helpers ---------------- */
+const ago=t=>{if(!t)return'Not played yet';const s=Math.floor(Date.now()/1000-t);if(s<90)return'Played just now';if(s<3600)return'Played '+Math.floor(s/60)+' min ago';if(s<86400)return'Played '+Math.floor(s/3600)+' h ago';if(s<2592000)return'Played '+Math.floor(s/86400)+' d ago';return'Played '+new Date(t*1000).toLocaleDateString()};
+const upt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:s+'s'};
+const hueOf=p=>`hsl(${hue(p.name)} 70% 50%)`;
+function spark(vals,max,w=300,h=70){const v=vals.map(x=>x==null?null:+x),pts=v.filter(x=>x!=null);if(pts.length<2)return'<svg viewBox="0 0 300 70"></svg>';
+  const mx=max||Math.max(...pts)*1.25||1,n=v.length,X=i=>i/(n-1)*w,Y=x=>h-3-Math.min(x,mx)/mx*(h-8);let d='',first=-1,last=0;
+  v.forEach((x,i)=>{if(x==null)return;if(first<0)first=i;last=i;d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1)});
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--ac)" stop-opacity=".35"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${X(last).toFixed(1)} ${h}L${X(first).toFixed(1)} ${h}Z" fill="url(#sg)"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+let dashT=null;const stopDash=()=>{clearInterval(dashT);dashT=null};
+const lvl=(f,w=.75,b=.9)=>f>b?'bad':f>w?'warn':'';
+function tile(label){const v=el('div',{class:'tv'},'–'),s=el('div',{class:'ts mut'}),m=el('i'),bar=el('div',{class:'meter'},m),box=el('div',{class:'tile'},el('div',{class:'tl'},label),v,s,bar);
+  return{el:box,set(val,sub,frac,cls){v.textContent=val;s.textContent=sub||'';s.title=sub||'';m.style.transform=`scaleX(${Math.max(0,Math.min(1,frac||0))})`;bar.className='meter '+(cls||'');box.className='tile '+(cls||'')}}}
+const statLine=r=>(r.state==='online'?[]:['starting…']).concat(r.mem_mb!=null?[(r.mem_mb/1024).toFixed(1)+' GB RAM']:[],r.latency_ms!=null?[Math.round(r.latency_ms)+' ms']:[],r.players!=null?[r.players+'/'+r.max_players+' players']:[]).join(' · ');
+
+/* live server dashboard: memory, CPU, latency, players */
+function serverDash(p){stopDash();
+  const T={ram:tile('Memory'),cpu:tile('CPU'),ping:tile('Latency'),pl:tile('Players')},st=el('span',{class:'live'}),up=el('span',{class:'mut'}),
+    c1=el('div',{class:'spark'}),c2=el('div',{class:'spark'}),l1=el('span',{class:'mut'}),l2=el('span',{class:'mut'}),names=el('div',{style:'margin-top:12px'}),
+    root=el('div',{class:'sec',id:'sdash'},el('div',{class:'row2',style:'margin-bottom:14px'},el('h2',{style:'margin:0'},'Live'),el('div',{style:'display:flex;gap:12px;align-items:center'},st,up)),
+      el('div',{class:'tiles'},T.ram.el,T.cpu.el,T.ping.el,T.pl.el),
+      el('div',{class:'charts'},el('div',{class:'chart'},el('div',{class:'row2'},el('b',{},'Memory'),l1),c1),el('div',{class:'chart'},el('div',{class:'row2'},el('b',{},'Latency'),l2),c2)),names);
+  const idle=()=>{st.replaceChildren(el('span',{class:'dotl'}),'Stopped');up.textContent='';T.ram.set('–','of '+gb(p.ram_mb)+' allocated',0);T.cpu.set('–','');T.ping.set('–','');T.pl.set('–','');c1.innerHTML=spark([]);c2.innerHTML=spark([]);l1.textContent=l2.textContent='';
+    names.replaceChildren(el('p',{class:'mut',style:'margin:0'},'Start the server to see live memory, CPU, latency and players.'))};
+  async function upd(){if(!$('sdash')){stopDash();return}let r;try{r=await gj('/api/server/stats?slug='+p.slug)}catch(e){return}
+    if(!$('sdash'))return;if(!r.running){idle();return}
+    const starting=r.state!=='online';st.replaceChildren(el('span',{class:'dotl '+(starting?'start':'on')}),starting?'Starting…':'Online');up.textContent='up '+upt(r.uptime);
+    const mem=r.mem_mb,f=mem!=null?mem/p.ram_mb:0;
+    T.ram.set(mem!=null?(mem/1024).toFixed(2)+' GB':'–','of '+gb(p.ram_mb)+' allocated',f,lvl(f));
+    T.cpu.set(r.cpu!=null?Math.round(r.cpu)+'%':'–','of this PC',(r.cpu||0)/100,lvl((r.cpu||0)/100,.6,.85));
+    const ms=r.latency_ms;T.ping.set(ms!=null?(ms<10?ms.toFixed(1):Math.round(ms))+' ms':(starting?'…':'–'),starting?'waiting for the server':'server response time',ms==null?0:ms/250,ms==null?'':ms<60?'ok':ms<150?'warn':'bad');
+    T.pl.set(r.players!=null?r.players+' / '+r.max_players:'–',r.names.length?r.names.join(', '):(r.players===0?'nobody online':''),r.max_players?r.players/r.max_players:0);
+    const h=r.hist||[];c1.innerHTML=spark(h.map(x=>x.mem),p.ram_mb);c2.innerHTML=spark(h.map(x=>x.ping),null);
+    l1.textContent=h.length>1?'last '+upt(h[h.length-1].t-h[0].t):'';const pg=h.map(x=>x.ping).filter(x=>x!=null);l2.textContent=pg.length?'peak '+Math.round(Math.max(...pg))+' ms':'';
+    names.replaceChildren(r.motd?el('div',{class:'mut'},'“'+r.motd+'”'+(r.version?' · '+r.version:'')):null)}
+  idle();upd();dashT=setInterval(upd,2000);return root}
+/* compact live line under each running server (Servers + Home pages) */
+function miniDash(list,page){stopDash();const run=async()=>{if(route.page!==page){stopDash();return}
+  for(const p of list.filter(x=>x.running)){const e=$('ms-'+p.slug);if(!e)continue;let r;try{r=await gj('/api/server/stats?slug='+p.slug)}catch(x){continue}if(r.running&&$('ms-'+p.slug))$('ms-'+p.slug).textContent=statLine(r)}};setTimeout(run,60);dashT=setInterval(run,3000)}
+/* bottom status bar: what is running right now */
+async function sbTick(){const sb=$('sb');if(!sb||!S.packs)return;const runs=S.packs.filter(p=>p.running),pl=S.packs.filter(p=>p.playing||p.playing_vanilla);
+  if(!runs.length&&!pl.length){sb.className='';sb.replaceChildren();return}
+  const st=await Promise.all(runs.map(p=>gj('/api/server/stats?slug='+p.slug).catch(()=>({}))));
+  sb.className='on';sb.replaceChildren(...pl.map(p=>el('button',{class:'sbi',onclick:()=>go('instance',{slug:p.slug,tab:'overview'})},el('span',{class:'dotl on'}),'Playing '+p.name)),
+    ...runs.map((p,i)=>{const r=st[i]||{},t=statLine(r);return el('button',{class:'sbi',onclick:()=>{ssub='overview';go('instance',{slug:p.slug,tab:'server'})}},el('span',{class:'dotl '+(r.state==='online'?'on':'start')}),'Server '+p.name+(t?' · '+t:''))}))}
+setInterval(()=>{if(!document.hidden)sbTick().catch(()=>{})},3000);
+
+/* ---------------- command palette (Ctrl+K) ---------------- */
+function openPalette(){if(document.querySelector('.ck'))return;
+  const all=[];[['home','Home','home'],['library','Library','library'],['discover','Discover modpacks','discover'],['downloads','Downloads','dl'],['servers','Servers','servers'],['account','Account and skins','user'],['settings','Settings','settings']].forEach(([id,l,ic])=>all.push({t:l,s:'Go to',ic,run:()=>go(id)}));
+  S.packs.forEach(p=>{all.push({t:p.name,s:'Open instance',ic:'library',run:()=>go('instance',{slug:p.slug,tab:'overview'})},{t:'Play '+p.name,s:'Minecraft '+p.mc,ic:'play',run:()=>play(p,false)});
+    if(p.server_ready)all.push({t:(p.running?'Stop server – ':'Start server – ')+p.name,s:'Server',ic:'servers',run:()=>post(p.running?'/api/server/stop':'/api/server/start',{slug:p.slug})})});
+  all.push({t:'New instance',s:'Action',ic:'plus',run:newInstance},{t:'Check for updates',s:'Hearth',ic:'dl',run:()=>appUpdate(true)});
+  const inp=el('input',{placeholder:'Search instances, pages and actions…'}),list=el('div'),m=el('div',{class:'mask',style:'align-items:flex-start;padding-top:14vh'});let sel=0,cur=[];
+  const close=()=>{m.remove();removeEventListener('keydown',key,true)};
+  const draw=()=>{const q=inp.value.toLowerCase().split(/\s+/).filter(Boolean);cur=all.filter(x=>q.every(w=>(x.t+' '+x.s).toLowerCase().includes(w))).slice(0,9);sel=Math.min(sel,Math.max(0,cur.length-1));
+    list.replaceChildren(...(cur.length?cur.map((x,i)=>el('div',{class:'it'+(i===sel?' on':''),onmousemove:()=>{if(sel!==i){sel=i;draw()}},onclick:()=>{close();x.run()}},icon(x.ic),el('span',{},x.t),el('span',{class:'mut'},x.s))):[el('div',{class:'none'},'Nothing found')]))};
+  function key(e){if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(cur.length-1,sel+1);draw()}else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(0,sel-1);draw()}else if(e.key==='Enter'&&cur[sel]){e.preventDefault();const x=cur[sel];close();x.run()}}
+  inp.oninput=()=>{sel=0;draw()};m.onclick=e=>{if(e.target===m)close()};m.append(el('div',{class:'ck'},inp,list,el('div',{class:'hint'},'↑ ↓ to move · Enter to open · Esc to close')));document.body.append(m);addEventListener('keydown',key,true);draw();inp.focus()}
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}});
+
+/* ---------------- Home ---------------- */
+function instCard(p,i){return el('div',{class:'card hv inst',style:`--cc:${hueOf(p)};--i:${i||0}`,oncontextmenu:e=>{e.preventDefault();ctxMenu(e.clientX,e.clientY,instItems(p))},onclick:()=>go('instance',{slug:p.slug,tab:'overview'})},
+    el('div',{class:'pk',style:'position:relative'},avatar(p),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`Minecraft ${p.mc} · ${LN[p.loader]||p.loader}`))),
+    el('div',{style:'margin-top:12px;position:relative'},p.src==='custom'?chip('Custom','o'):chip(p.src),chip(p.mods+' mods'),p.playtime_s?chip(ptime(p.playtime_s)):null,p.playing?chip('Playing','g'):null,p.server_ready?chip(p.running?'Server online':'Server','g'):null),
+    el('div',{class:'mut',style:'position:relative'},ago(p.last_played)),
+    el('div',{class:'acts',style:'margin-top:10px;position:relative'},p.playing?btn('Stop',e=>{e.stopPropagation();post('/api/game/stop',{slug:p.slug})},'sm d','stop'):btn('Play',e=>{e.stopPropagation();play(p,false)},'g sm','play'),
+      btn('',e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();ctxMenu(r.left,r.bottom+4,instItems(p))},'sm ic','dots')))}
+function instRow(p){return el('div',{class:'lrow',oncontextmenu:e=>{e.preventDefault();ctxMenu(e.clientX,e.clientY,instItems(p))},onclick:()=>go('instance',{slug:p.slug,tab:'overview'})},
+    avatar(p,'sm'),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`Minecraft ${p.mc} · ${LN[p.loader]||p.loader} · ${p.mods} mods · ${ago(p.last_played)}`)),
+    p.playing?chip('Playing','g'):null,p.server_ready?chip(p.running?'Server online':'Server','g'):null,
+    p.playing?btn('Stop',e=>{e.stopPropagation();post('/api/game/stop',{slug:p.slug})},'sm d','stop'):btn('Play',e=>{e.stopPropagation();play(p,false)},'g sm','play'),
+    btn('',e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();ctxMenu(r.left,r.bottom+4,instItems(p))},'sm ic','dots'))}
+function pHome(){const w=$('wrap'),a=acct(),nm=a?a.name:(S.settings.launch_mode==='offline'&&S.settings.offline_name)||'';
+  const hr=new Date().getHours(),hi=hr<5?'Good night':hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
+  const recent=[...S.packs].sort((x,y)=>(y.last_played||0)-(x.last_played||0)),cur=recent[0];
+  w.append(el('div',{class:'top'},el('div',{},el('h1',{},hi+(nm?', '+nm:'')),el('p',{class:'sub'},cur?'Pick up where you left off':'Let’s get you playing')),btn('Search · Ctrl K',openPalette,'','search')));
+  if(!cur){w.append(el('div',{class:'cont'},el('div',{class:'grow'},el('div',{class:'nm',style:'font-size:26px'},'Welcome to Hearth'),el('p',{class:'mut',style:'margin:8px 0 18px;max-width:540px;font-size:14px'},'Install a ready-made modpack in one click, or create an instance of your own. Any pack can also run as a server on this PC.'),
+      el('div',{class:'acts',style:'margin:0'},btn('Browse modpacks',()=>go('discover'),'p','discover'),btn('New instance',newInstance,'','plus'),btn('Import',importMenu,'','upload')))));return}
+  const busy=cur.playing||cur.playing_vanilla;
+  w.append(el('div',{class:'cont',style:'--cc:'+hueOf(cur)},avatar(cur,'lg'),el('div',{class:'grow'},el('div',{class:'mut',style:'text-transform:uppercase;letter-spacing:.09em;font-size:11px'},cur.last_played?'Continue playing':'Ready to play'),
+      el('div',{class:'nm',style:'font-size:26px;margin:2px 0 6px'},cur.name),el('div',{class:'mut',style:'margin-bottom:6px;font-size:13px'},`Minecraft ${cur.mc} · ${LN[cur.loader]||cur.loader} · ${cur.mods} mods`+(cur.playtime_s?' · '+ptime(cur.playtime_s)+' played':'')+' · '+ago(cur.last_played))),
+    el('div',{class:'acts',style:'margin:0'},busy?btn('Stop',()=>post('/api/game/stop',{slug:cur.slug,vanilla:cur.playing_vanilla&&!cur.playing}),'big d','stop'):btn('Play',()=>play(cur,false),'big g','play'),btn('Open',()=>go('instance',{slug:cur.slug,tab:'overview'}),'big'))));
+  const mods=S.packs.reduce((n,p)=>n+p.mods,0),secs=S.packs.reduce((n,p)=>n+(p.playtime_s||0),0),srv=S.packs.filter(p=>p.server_ready),on=srv.filter(p=>p.running);
+  const tl=(l,v,s)=>el('div',{class:'tile'},el('div',{class:'tl'},l),el('div',{class:'tv'},v),el('div',{class:'ts mut'},s||''));
+  w.append(el('div',{class:'tiles',style:'margin:18px 0 28px'},tl('Instances',String(S.packs.length),S.packs.filter(p=>p.src!=='custom').length+' modpacks'),tl('Mods installed',String(mods)),tl('Time played',secs?ptime(secs):'–'),tl('Servers',on.length?on.length+' online':String(srv.length),srv.length?(on.length?'running now':'ready to start'):'none yet')));
+  if(on.length)w.append(el('div',{class:'sec'},el('h2',{style:'margin-bottom:8px'},'Running now'),on.map(p=>el('div',{class:'row'},avatar(p,'sm'),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut',id:'ms-'+p.slug},'starting…')),btn('Manage',()=>{ssub='overview';go('instance',{slug:p.slug,tab:'server'})},'sm'),btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'sm d','stop')))),miniDash(S.packs,'home'));
+  w.append(el('div',{class:'row2',style:'margin:0 0 12px'},el('h2',{style:'margin:0'},'Your instances'),btn('See all',()=>go('library'),'sm')),el('div',{class:'grid'},recent.slice(0,6).map(instCard)),
+    el('div',{class:'acts',style:'margin-top:22px'},btn('Discover modpacks',()=>go('discover'),'','discover'),btn('New instance',newInstance,'','plus'),btn('Import',importMenu,'','upload')))}
+
+/* ---------------- Library ---------------- */
+let lq='';
+function pLibrary(){const w=$('wrap'),box=el('div',{id:'lib'}),sort=el('div',{class:'seg'}),view=el('div',{class:'seg'}),
+    search=el('input',{placeholder:'Search your instances…',value:lq,class:'grow',style:'min-width:200px',oninput:()=>{lq=search.value;draw()}});
+  const set=(k,v)=>{S.settings[k]=v;post('/api/settings',{[k]:v});dr();draw()};
+  const dr=()=>{sort.replaceChildren(...[['recent','Recent'],['name','Name'],['played','Most played']].map(([k,l])=>el('button',{class:(S.settings.lib_sort||'recent')===k?'on':'',onclick:()=>set('lib_sort',k)},l)));
+    view.replaceChildren(...[['grid','Grid'],['list','List']].map(([k,l])=>el('button',{class:(S.settings.lib_view||'grid')===k?'on':'',onclick:()=>set('lib_view',k)},l)))};
+  function draw(){const q=lq.toLowerCase(),k=S.settings.lib_sort||'recent',l=S.packs.filter(p=>(p.name+' '+p.mc+' '+p.loader+' '+p.src).toLowerCase().includes(q));
+    l.sort(k==='name'?(a,b)=>a.name.localeCompare(b.name):k==='played'?(a,b)=>(b.playtime_s||0)-(a.playtime_s||0):(a,b)=>(b.last_played||0)-(a.last_played||0)||a.name.localeCompare(b.name));
+    box.replaceChildren((S.settings.lib_view||'grid')==='list'?el('div',{class:'sec',style:'padding:6px 10px'},l.map(instRow)):el('div',{class:'grid'},l.map(instCard),q?null:el('div',{class:'card hv add',style:`--i:${l.length}`,onclick:newInstance},icon('plus'),'Create your own instance')),
+      !l.length&&q?el('p',{class:'mut',style:'margin-top:14px'},'Nothing matches “'+lq+'”.'):null,
+      !S.packs.length?el('p',{class:'mut',style:'margin-top:18px'},'New here? Create an instance, or grab a ready-made modpack from Discover.'):null)}
+  w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Library'),el('p',{class:'sub'},'Your instances – modpacks and worlds of your own')),el('div',{class:'acts',style:'margin:0'},btn('Import',importMenu,'','upload'),btn('New instance',newInstance,'p','plus'))),
+    S.packs.length>1?el('div',{class:'tools'},search,sort,view):null,box);dr();draw()}
 
 async function newInstance(){
   const name=el('input',{placeholder:'My survival world',style:'width:100%'}),snap=el('input',{type:'checkbox'}),ver=el('select',{style:'width:100%'}),lv=el('select',{style:'width:100%'}),lvrow=el('div');
@@ -524,7 +651,7 @@ function hero(){const p=pk(route.slug),h=$('hero');if(!h||!p)return;
     el('div',{},p.src==='custom'?chip('Custom','o'):chip(p.src),chip(p.mods+' mods'),chip(gb(p.play_ram_mb)+' RAM'),p.playtime_s?chip('Played '+ptime(p.playtime_s)):null,p.server_ready?chip(p.running?'Server online':'Server ready','g'):null)),
     el('div',{style:'text-align:right'},el('div',{class:'split'},main,p.playing||p.playing_vanilla?null:caret,menu),el('div',{class:'mut',style:'margin-top:8px;max-width:260px'},busy?busy.msg:playMode())))) }
 document.addEventListener('click',()=>{if(menuOpen){menuOpen=false;if(route.page==='instance')hero()}});
-function tab(){const p=pk(route.slug),b=$('tb');if(!b||!p)return;b.replaceChildren();({overview:tOverview,mods:p=>tMods(p,'client'),smods:p=>tMods(p,'server'),add:tAdd,server:tServer,settings:tSettings})[route.tab](p)}
+function tab(){stopDash();const p=pk(route.slug),b=$('tb');if(!b||!p)return;b.replaceChildren();({overview:tOverview,mods:p=>tMods(p,'client'),smods:p=>tMods(p,'server'),add:tAdd,server:tServer,settings:tSettings})[route.tab](p)}
 function folders(p){return el('div',{class:'acts',style:'margin:0'},[['Game folder','minecraft'],['Mods','minecraft/mods'],['Resource packs','minecraft/resourcepacks'],['Shaders','minecraft/shaderpacks'],['Worlds','minecraft/saves']].map(([l,w])=>btn(l,()=>post('/api/open',{slug:p.slug,what:w}),'sm','folder')))}
 function tOverview(p){const van=p.playing_vanilla&&!p.playing;
   $('tb').append(el('div',{class:'sec'},el('h2',{},'Game log'),el('p',{class:'mut'},'Output from Minecraft appears here while it runs.'),el('pre',{id:'glog'},'Nothing yet – press Play.')),
@@ -583,7 +710,7 @@ async function sOver(p){const bk=await gj('/api/backups?slug='+p.slug),pr=await 
   $('ss')&&$('ss').replaceChildren(p.eula?null:el('div',{class:'sec',style:'border-color:var(--ac)'},el('h2',{},'Accept the Minecraft EULA'),el('p',{class:'mut'},'Minecraft servers need you to agree to Mojang’s license before they start. Read it at ',el('a',{href:'#',onclick:e=>{e.preventDefault();openUrl('https://aka.ms/MinecraftEULA')}},'aka.ms/MinecraftEULA'),'.'),el('div',{class:'acts',style:'margin:0'},btn('I accept the EULA',()=>post('/api/server/eula',{slug:p.slug}).then(j=>j.ok&&(toast('EULA accepted'),tab())),'p','check'))),el('div',{class:'sec'},el('div',{class:'row2'},el('h2',{},p.running?'Server is running':'Server is stopped'),chip(gb(p.ram_mb)+' RAM')),
     el('div',{class:'acts',style:'margin:10px 0 0'},p.running?[btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'d','stop'),btn('Restart',()=>post('/api/server/restart',{slug:p.slug})),btn('Console',()=>{ssub='console';tab()},'p')]
       :[btn('Start server',()=>{if(!p.eula){toast('Accept the EULA first.',1);return}post('/api/server/start',{slug:p.slug}).then(j=>{if(j.ok){ssub='console';logN=-1;tab()}})},'g','play')],btn('Server folder',()=>post('/api/open',{slug:p.slug,what:'server'}),'','folder'))),
-    el('div',{class:'sec'},el('h2',{},'Join'),el('div',{},'This PC: ',el('b',{},'localhost'+(port==='25565'?'':':'+port))),el('div',{style:'margin-top:6px'},'Same Wi-Fi: ',el('b',{},S.lan_ip+(port==='25565'?'':':'+port))),
+    serverDash(p),el('div',{class:'sec'},el('h2',{},'Join'),el('div',{},'This PC: ',el('b',{},'localhost'+(port==='25565'?'':':'+port))),el('div',{style:'margin-top:6px'},'Same Wi-Fi: ',el('b',{},S.lan_ip+(port==='25565'?'':':'+port))),
       el('p',{class:'mut',style:'margin-top:10px'},`Friends elsewhere need port ${port} forwarded on your router, or a tunnel such as playit.gg.`)),
     el('div',{class:'sec'},el('div',{class:'row2'},el('h2',{},'World backups'),el('div',{class:'acts',style:'margin:0'},
       btn('Back up now',()=>{post('/api/backup/create',{slug:p.slug});toast('Backing up the world…');setTimeout(()=>{if(route.tab==='server'&&ssub==='overview')tab()},3500)},'p sm'),btn('Folder',()=>post('/api/open',{slug:p.slug,what:'backups'}),'sm','folder'))),
@@ -633,9 +760,10 @@ function tSettings(p){loadJavas();const name=el('input',{value:p.name,style:'wid
 function pServers(){const w=$('wrap'),list=S.packs.filter(p=>p.server_ready);
   w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Servers'),el('p',{class:'sub'},'Servers running on this PC'))));
   if(!list.length){w.append(el('div',{class:'empty'},icon('servers'),el('div',{},'No servers yet.'),el('div',{class:'mut',style:'margin-top:6px'},'Open an instance and go to its Server tab to create one.')));return}
-  w.append(el('div',{class:'grid'},list.map(p=>el('div',{class:'card'},el('div',{class:'pk'},avatar(p,'sm'),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`${gb(p.ram_mb)} · ${p.smods} mods`)),el('span',{class:'dotl'+(p.running?' on':'')})),
-    el('div',{class:'acts'},p.running?btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'sm d','stop'):btn('Start',()=>post('/api/server/start',{slug:p.slug}),'sm g','play'),
-      btn('Manage',()=>go('instance',{slug:p.slug,tab:'server'}),'sm'))))))}
+  w.append(el('div',{class:'grid'},list.map((p,i)=>el('div',{class:'card inst',style:`--cc:${hueOf(p)};--i:${i}`},el('div',{class:'pk',style:'position:relative'},avatar(p,'sm'),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`${gb(p.ram_mb)} allocated · ${p.smods} mods`),el('div',{class:'mut',id:'ms-'+p.slug,style:'color:var(--gr)'},p.running?'starting…':'')),el('span',{class:'dotl'+(p.running?' on':'')})),
+    el('div',{class:'acts',style:'position:relative'},p.running?btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'sm d','stop'):btn('Start',()=>post('/api/server/start',{slug:p.slug}),'sm g','play'),
+      btn('Manage',()=>{ssub='overview';go('instance',{slug:p.slug,tab:'server'})},'sm'))))));
+  if(list.some(p=>p.running))miniDash(list,'servers')}
 
 /* ---------------- Account & skins ---------------- */
 let skinLib=[];
@@ -772,7 +900,7 @@ function syncTheme(){const t=JSON.stringify(S.settings.theme||{});if(t!==lastThe
 async function poll(){const a=sig();S=await gj('/api/state');syncTheme();document.documentElement.classList.toggle('lite',!!S.settings.lite);showJobs();auSync();
   const w=$('warn');w.style.display=S.java_warn?'block':'none';w.textContent='Java was not found and automatic download is off. Turn it on in Settings, or choose a Java path.';
   if(route.page==='downloads')drawDownloads();
-  if(sig()!==a){const pg=route.page;if(pg==='library'||pg==='servers'||pg==='account')render();else if(pg==='discover'){draw(0)}else if(pg==='instance'){if(!pk(route.slug))go('library');else{hero();if(['overview','server','settings','mods','smods','add'].includes(route.tab)&&route.tab!=='settings'&&!document.activeElement.matches('input,textarea,select'))tab()}}renderRail()}
+  if(sig()!==a){const pg=route.page;if(pg==='home'||pg==='library'||pg==='servers'||pg==='account')render();else if(pg==='discover'){draw(0)}else if(pg==='instance'){if(!pk(route.slug))go('library');else{hero();if(['overview','server','settings','mods','smods','add'].includes(route.tab)&&route.tab!=='settings'&&!document.activeElement.matches('input,textarea,select'))tab()}}renderRail()}
   else renderRail();
   if(route.page==='instance'){if(!$('hero')?.children.length)hero();glog();slog()}}
 async function tick(){if(!document.hidden)try{await poll()}catch(e){}setTimeout(tick,(S.jobs.some(j=>!j.done)||S.packs.some(p=>p.running||p.playing)||S.login.status==='waiting')?1000:5000)}

@@ -62,3 +62,6 @@ Account tokens are stored in ~/.hearth/accounts.json (owner-only permissions whe
 
 ### 2.2.0
 - Settings → "When Minecraft has started": keep open / minimize / close Hearth.
+
+### 2.3.0
+- Home screen, live server dashboard (RAM/CPU/ping/players), status bar, Ctrl+K palette, library search/sort/list view.

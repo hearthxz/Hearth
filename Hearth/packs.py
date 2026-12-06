@@ -8,7 +8,7 @@ from pathlib import Path
 from common import (APP, HOME, PACKS, CACHE, CFG, SHARED, UA, SSL_CTX, http, HttpError, download, sha1_of,
                     safe_path, cfg, save_cfg, CTL, Cancelled, ctl_start, ctl_end, bound_key, checkpoint, bind_job,
                     register_cleanup)
-import mclaunch
+import mclaunch, sysmon
 from mclaunch import java_major, ensure_java, _jv
 
 SKIP_ON_SERVER = {"resourcepacks", "shaderpacks", "options.txt", "optionsof.txt",
@@ -569,7 +569,7 @@ def do_create_server(slug, ram_mb, eula=False):
         setjob(job, f"Server setup failed: {e}", done=True, err=True)
 
 
-procs, logs, logn = {}, {}, {}
+procs, logs, logn, sstats = {}, {}, {}, {}
 
 
 def jvm_flags(meta):
@@ -612,6 +612,12 @@ def start_server(slug):
                          stderr=subprocess.STDOUT, text=True, bufsize=1,
                          creationflags=0x08000000 if sys.platform == "win32" else 0)
     procs[slug], logs[slug], logn[slug] = p, deque(maxlen=300), 0
+    sstats[slug] = {"t0": time.time(), "hist": deque(maxlen=90), "state": "starting", "ping": None}
+    try:
+        port = int(read_props(slug).get("server-port") or 25565)
+    except Exception:
+        port = 25565
+    threading.Thread(target=_sampler, args=(slug, p, port), daemon=True).start()
 
     def pump():
         for line in p.stdout:
@@ -620,6 +626,41 @@ def start_server(slug):
         logs[slug].append(f"[server exited with code {p.wait()}]")
         logn[slug] += 1
     threading.Thread(target=pump, daemon=True).start()
+
+
+def _sampler(slug, proc, port):
+    """Every 2 s: memory, CPU and a real status ping. Keeps the last 3 minutes for the graphs."""
+    st, last = sstats[slug], None
+    while proc.poll() is None and sstats.get(slug) is st:
+        now = time.time()
+        r = sysmon.proc_stats(proc.pid)
+        mem = cpu = None
+        if r:
+            mem = r[0]
+            if last and now > last[0]:
+                cpu = max(0.0, min(100.0, (r[1] - last[1]) / (now - last[0]) / sysmon.NCPU * 100))
+            last = (now, r[1])
+        ping = sysmon.mc_ping("127.0.0.1", port)
+        st["ping"] = ping
+        st["state"] = "online" if ping else "starting"
+        st["hist"].append({"t": int(now), "mem": mem, "cpu": cpu, "ping": ping["latency_ms"] if ping else None,
+                           "players": ping["online"] if ping else None})
+        time.sleep(2)
+    if sstats.get(slug) is st:
+        st["state"] = "stopped"
+
+
+def server_stats(slug):
+    p, st = procs.get(slug), sstats.get(slug)
+    if not p or p.poll() is not None or not st:
+        return {"running": False}
+    h = list(st["hist"])
+    cur = h[-1] if h else {}
+    ping = st.get("ping") or {}
+    return {"running": True, "state": st["state"], "uptime": int(time.time() - st["t0"]), "mem_mb": cur.get("mem"), "cpu": cur.get("cpu"),
+            "latency_ms": ping.get("latency_ms"), "players": ping.get("online"), "max_players": ping.get("max"),
+            "names": ping.get("names") or [], "version": ping.get("version", ""), "motd": ping.get("motd", ""),
+            "hist": h}
 
 
 def restart_server(slug):
@@ -810,6 +851,7 @@ def get_settings():
             "lite": bool(c.get("lite")),
             "update_check": c.get("update_check", True),
             "after_launch": c.get("after_launch", "keep"),
+            "lib_sort": c.get("lib_sort", "recent"), "lib_view": c.get("lib_view", "grid"),
             "default_play_ram_mb": default_play_ram_mb()}
 
 
@@ -836,6 +878,10 @@ def save_settings(b):
         c["audio"] = {"ui": bool(a.get("ui", True)), "uivol": max(0, min(100, int(a.get("uivol", 60)))),
                       "music": bool(a.get("music", True)), "mvol": max(0, min(100, int(a.get("mvol", 25)))),
                       "song": str(a.get("song", "ambient"))[:120]}
+    if b.get("lib_sort") in ("recent", "name", "played"):
+        c["lib_sort"] = b["lib_sort"]
+    if b.get("lib_view") in ("grid", "list"):
+        c["lib_view"] = b["lib_view"]
     if b.get("after_launch") in ("keep", "minimize", "close"):
         c["after_launch"] = b["after_launch"]
     if "update_check" in b:

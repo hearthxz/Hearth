@@ -330,6 +330,8 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(mclaunch.list_versions(q.get("snap") == "1"))
             if u.path == "/api/loaders":
                 return self.reply(mclaunch.loader_versions(q["loader"], q["mc"]))
+            if u.path == "/api/server/stats":
+                return self.reply(P.server_stats(q["slug"]))
             if u.path == "/api/log":
                 s, n = q["slug"], P.logn.get(q["slug"], 0)
                 if str(n) == q.get("n"):
