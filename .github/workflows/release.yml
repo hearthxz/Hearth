@@ -32,7 +32,8 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION" installer\hearth.iss
           $h = (Get-FileHash installer-out\HearthSetup.exe -Algorithm SHA256).Hash.ToLower()
           "$h  HearthSetup.exe" | Out-File -Encoding ascii installer-out\HearthSetup.exe.sha256
-          python tools/release_notes.py $env:VERSION | Out-File -Encoding utf8 notes.md
+                   [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          python -X utf8 tools/release_notes.py $env:VERSION | Out-File -Encoding utf8NoBOM notes.md
       - uses: softprops/action-gh-release@v2
         with:
           name: Hearth ${{ env.VERSION }}
