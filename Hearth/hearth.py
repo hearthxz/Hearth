@@ -33,6 +33,102 @@ def gkey(slug, vanilla):
     return slug + (":vanilla" if vanilla else "")
 
 
+WINDOW = {"w": None}
+READY_MARKS = ("Sound engine started", "OpenAL initialized")
+
+
+def _hwnd_for(pid=None, title=None):
+    """Windows only: visible top-level window of a process (or with an exact title)."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, _):
+        if not u.IsWindowVisible(hwnd):
+            return True
+        n = u.GetWindowTextLengthW(hwnd)
+        if not n:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        u.GetWindowTextW(hwnd, buf, n + 1)
+        if title is not None and buf.value == title:
+            found.append(hwnd)
+        if pid is not None:
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+            if p.value == pid:
+                found.append(hwnd)
+        return True
+    u.EnumWindows(cb, 0)
+    return found[0] if found else None
+
+
+def minimize_window():
+    try:
+        WINDOW["w"].minimize()
+        return
+    except Exception:
+        pass
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            h = _hwnd_for(title=APP)
+            if h:
+                ctypes.windll.user32.ShowWindow(h, 6)       # SW_MINIMIZE
+        except Exception:
+            pass
+
+
+def close_window():
+    try:
+        WINDOW["w"].destroy()
+        return True
+    except Exception:
+        pass
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            h = _hwnd_for(title=APP)
+            if h:
+                ctypes.windll.user32.PostMessageW(h, 0x0010, 0, 0)   # WM_CLOSE
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def game_ready(g):
+    """The game has reached its main menu: do what the user chose in Settings."""
+    if g.get("ready"):
+        return
+    g["ready"] = True
+    mode = cfg().get("after_launch", "keep")
+    if mode == "minimize":
+        minimize_window()
+    elif mode == "close":
+        busy = any(pr.poll() is None for pr in P.procs.values())
+        if busy or not close_window():                      # a server is running: keep Hearth alive
+            minimize_window()
+
+
+def watch_game_window(proc, g):
+    """Fallback for logs without the usual markers: a visible game window for 45 s counts as started."""
+    if sys.platform != "win32":
+        return
+    seen = None
+    while proc.poll() is None and not g.get("ready") and time.time() - g["t0"] < 900:
+        try:
+            if _hwnd_for(pid=proc.pid):
+                seen = seen or time.time()
+                if time.time() - seen > 45:
+                    return game_ready(g)
+        except Exception:
+            return
+        time.sleep(1.5)
+
+
 def game_running(key):
     g = games.get(key)
     return bool(g and g["proc"].poll() is None)
@@ -72,6 +168,11 @@ def do_launch(slug, vanilla=False, offline=False):
             for line in proc.stdout:
                 g["log"].append(line.rstrip()[:500])
                 g["n"] += 1
+                if not g.get("ready") and any(m in line for m in READY_MARKS):
+                    try:
+                        game_ready(g)
+                    except Exception:
+                        pass
             code = proc.wait()
             elapsed = int(time.time() - g["t0"])
             g["log"].append(f"[Minecraft exited with code {code}]")
@@ -85,6 +186,7 @@ def do_launch(slug, vanilla=False, offline=False):
                 P.setjob(job, f"Minecraft closed unexpectedly (code {code}). Open the log for details.",
                          done=True, err=True)
         threading.Thread(target=pump, daemon=True).start()
+        threading.Thread(target=watch_game_window, args=(proc, g), daemon=True).start()
         P.setjob(job, "Minecraft is starting…", done=True)
     except Exception as e:
         P.setjob(job, f"Couldn't launch: {e}", done=True, err=True)
@@ -534,8 +636,8 @@ def run_window(url):
     try:                                   # best: native OS webview (lowest RAM)
         import webview
         os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
-        webview.create_window(APP, url, width=1280, height=820, min_size=(900, 600),
-                              background_color="#0d0f14")
+        WINDOW["w"] = webview.create_window(APP, url, width=1280, height=820, min_size=(900, 600),
+                                            background_color="#0d0f14")
         webview.start(icon=str(asset("icon.ico" if sys.platform == "win32" else "icon.png")))
         return
     except Exception:

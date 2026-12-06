@@ -809,6 +809,7 @@ def get_settings():
             "songs": list_songs(),
             "lite": bool(c.get("lite")),
             "update_check": c.get("update_check", True),
+            "after_launch": c.get("after_launch", "keep"),
             "default_play_ram_mb": default_play_ram_mb()}
 
 
@@ -835,6 +836,8 @@ def save_settings(b):
         c["audio"] = {"ui": bool(a.get("ui", True)), "uivol": max(0, min(100, int(a.get("uivol", 60)))),
                       "music": bool(a.get("music", True)), "mvol": max(0, min(100, int(a.get("mvol", 25)))),
                       "song": str(a.get("song", "ambient"))[:120]}
+    if b.get("after_launch") in ("keep", "minimize", "close"):
+        c["after_launch"] = b["after_launch"]
     if "update_check" in b:
         c["update_check"] = bool(b["update_check"])
     if "lite" in b:

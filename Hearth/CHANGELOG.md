@@ -2,6 +2,10 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 2.2.0
+- New setting: choose what Hearth does once Minecraft has started – keep open, minimize, or close (it only minimizes if a server is running).
+- Smoother, one-click release process for the maintainer.
+
 ## 2.1.1
 - Faster releases for the maintainer (one-click publish). No changes to how Hearth works.
 

@@ -59,3 +59,6 @@ Account tokens are stored in ~/.hearth/accounts.json (owner-only permissions whe
 
 ### 2.1.1
 - One-click `publish.bat` for releases.
+
+### 2.2.0
+- Settings → "When Minecraft has started": keep open / minimize / close Hearth.
