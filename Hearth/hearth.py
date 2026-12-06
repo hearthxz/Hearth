@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""
+Hearth - modded Minecraft launcher with built-in home servers.
+Install Modrinth / CurseForge packs or build your own instance, sign in with Microsoft, play,
+change your skin, and host a server for the same pack on your own PC.
+
+Run:   python hearth.py
+Needs: Python 3.9+. Optional: `pip install pywebview` for a native window.
+"""
+import base64, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
+from collections import deque
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+
+import auth, mclaunch, packs as P
+import common
+import updater
+from common import APP, HOME, PACKS, SKINS, cfg
+
+SLUG_RE = P.SLUG_RE
+
+
+def asset(name):
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    return base / "assets" / name
+
+
+# --------------------------------------------------------------- the game
+games = {}          # key -> {"proc", "log", "n", "t0"}
+
+
+def gkey(slug, vanilla):
+    return slug + (":vanilla" if vanilla else "")
+
+
+def game_running(key):
+    g = games.get(key)
+    return bool(g and g["proc"].poll() is None)
+
+
+def reporter(job):
+    return lambda m, f=None: P.setjob(job, m, progress=f)
+
+
+def do_launch(slug, vanilla=False, offline=False):
+    key = gkey(slug, vanilla)
+    job = "game:" + key
+    try:
+        if game_running(key):
+            return
+        c = cfg()
+        if offline:
+            name = (c.get("offline_name") or "").strip()
+            if not re.fullmatch(r"\w{3,16}", name):
+                raise RuntimeError("Choose an offline username first (3-16 letters, numbers or underscores).")
+            acct = {"name": name, "uuid": mclaunch.offline_uuid(name), "mc_token": "0", "user_type": "legacy"}
+        else:
+            P.setjob(job, "Signing in…")
+            acct = auth.get_account()
+        meta = P.read_meta(slug)
+        mc = meta["mc"]
+        loader = None if vanilla else meta["loader"]
+        game_dir = HOME / "vanilla" / mc if vanilla else PACKS / slug / "minecraft"
+        proc = mclaunch.launch(mc, loader, meta["loader_ver"], game_dir, acct,
+                               meta.get("java_path") or c.get("java_path"), P.play_ram_mb(meta),
+                               meta.get("play_jvm_args", ""), reporter(job), c.get("auto_java", True))
+        g = games[key] = {"proc": proc, "log": deque(maxlen=600), "n": 0, "t0": time.time()}
+        if not vanilla:
+            P.update_meta(slug, lambda m: m.update(last_played=int(time.time())))
+
+        def pump():
+            for line in proc.stdout:
+                g["log"].append(line.rstrip()[:500])
+                g["n"] += 1
+            code = proc.wait()
+            elapsed = int(time.time() - g["t0"])
+            g["log"].append(f"[Minecraft exited with code {code}]")
+            g["n"] += 1
+            if not vanilla:
+                try:
+                    P.update_meta(slug, lambda m: m.update(playtime_s=m.get("playtime_s", 0) + elapsed))
+                except Exception:
+                    pass
+            if code != 0 and elapsed < 90:
+                P.setjob(job, f"Minecraft closed unexpectedly (code {code}). Open the log for details.",
+                         done=True, err=True)
+        threading.Thread(target=pump, daemon=True).start()
+        P.setjob(job, "Minecraft is starting…", done=True)
+    except Exception as e:
+        P.setjob(job, f"Couldn't launch: {e}", done=True, err=True)
+
+
+def do_official(slug, vanilla=False):
+    """Prepare a profile in the official Minecraft Launcher and open it (it handles sign-in)."""
+    job = "official:" + slug
+    try:
+        meta, c = P.read_meta(slug), cfg()
+        mc = meta["mc"]
+        loader = None if vanilla else meta["loader"]
+        P.setjob(job, "Preparing your instance…")
+        java = None
+        if loader in ("forge", "neoforge"):
+            java = mclaunch.ensure_java(mclaunch.required_java(mc), meta.get("java_path") or c.get("java_path"),
+                                        reporter(job), c.get("auto_java", True))
+        vid = mclaunch.official_version(mc, loader, meta["loader_ver"], java, reporter(job))
+        game_dir = HOME / "vanilla" / mc if vanilla else PACKS / slug / "minecraft"
+        game_dir.mkdir(parents=True, exist_ok=True)
+        name = "Hearth · " + meta["name"] + (" (vanilla)" if vanilla else "")
+        mclaunch.write_profile("hearth-" + slug + ("-vanilla" if vanilla else ""), name, vid, game_dir, P.play_ram_mb(meta))
+        mclaunch.open_launcher()
+        P.setjob(job, f"Minecraft Launcher opened – press Play on “{name}”. If it was already open, restart it once.", done=True)
+    except Exception as e:
+        P.setjob(job, f"Couldn't open the launcher: {e}", done=True, err=True)
+
+
+def stop_game(key):
+    g = games.get(key)
+    if g and g["proc"].poll() is None:
+        g["proc"].terminate()
+
+
+def packs_view():
+    out = P.list_packs()
+    for p in out:
+        p["playing"] = game_running(p["slug"])
+        p["playing_vanilla"] = game_running(p["slug"] + ":vanilla")
+    return out
+
+
+def create_shortcut(slug):
+    """Desktop shortcut that opens Hearth and launches this instance straight away (Windows)."""
+    if sys.platform != "win32":
+        raise ValueError("Desktop shortcuts are only available on Windows.")
+    name = re.sub(r'[\\/:*?"<>|]', "", P.read_meta(slug)["name"]).strip() or slug
+    if getattr(sys, "frozen", False):
+        target, args, workdir = sys.executable, f"--play {slug}", str(Path(sys.executable).parent)
+        icon = sys.executable
+    else:
+        script = str(Path(__file__).resolve())
+        target = sys.executable.replace("python.exe", "pythonw.exe")
+        args, workdir, icon = f'"{script}" --play {slug}', str(Path(script).parent), str(asset("icon.ico"))
+    q = lambda s: "'" + str(s).replace("'", "''") + "'"
+    ps = ("$d=[Environment]::GetFolderPath('Desktop');"
+          f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d {q('Hearth - ' + name + '.lnk')}));"
+          f"$s.TargetPath={q(target)};$s.Arguments={q(args)};$s.WorkingDirectory={q(workdir)};"
+          f"$s.IconLocation={q(icon)};$s.Description={q('Play ' + name + ' with Hearth')};$s.Save();$s.FullName")
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True,
+                       timeout=30, creationflags=0x08000000)
+    if r.returncode != 0:
+        raise RuntimeError("Couldn't create the shortcut: " + (r.stderr.strip()[:200] or "unknown error"))
+    return r.stdout.strip()
+
+
+def spawn(fn, *a):
+    """Run a job in its own thread; a user cancel unwinds it cleanly."""
+    def run():
+        try:
+            fn(*a)
+        except common.Cancelled:
+            P.finish_cancelled()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def state():
+    now = time.time()
+    for k in [k for k, v in P.jobs.items() if v["done"] and now - v["ts"] > 900]:
+        del P.jobs[k]
+    c = cfg()
+    return {"packs": packs_view(), "jobs": [dict(v, key=k, age=round(now - v["ts"], 1), active=k in P.CTL,
+                                                 paused=bool(P.CTL.get(k, {}).get("paused"))) for k, v in P.jobs.items()],
+            "ram_total": round(P.total_ram_gb(), 1), "ram_rec": P.recommended_server_ram(),
+            "java_warn": not c.get("auto_java", True) and not c.get("java_path") and mclaunch.java_major() == 0,
+            "settings": P.get_settings(), "lan_ip": P.lan_ip(), "data_dir": str(HOME),
+            "accounts": auth.public_accounts(), "login": dict(auth.login), "version": common.VERSION}
+
+
+OPEN_HOSTS = ("microsoft.com", "aka.ms", "portal.azure.com", "console.curseforge.com", "adoptium.net",
+              "minecraft.net", "xbox.com", "login.live.com", "learn.microsoft.com", "playit.gg",
+              "modrinth.com", "curseforge.com", "github.com", "gitlab.com", "discord.gg", "discord.com", "youtube.com",
+              "youtu.be", "patreon.com", "ko-fi.com", "buymeacoffee.com", "minecraft.wiki", "wiki.gg", "fandom.com", "twitch.tv")
+
+
+def skin_png_b64(data):
+    return base64.b64decode(data.split(",")[-1], validate=False)
+
+
+# --------------------------------------------------------------------- web
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def reply(self, obj, code=200, ctype="application/json", cache=False):
+        body = obj if isinstance(obj, bytes) else obj.encode() if isinstance(obj, str) \
+            else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        if cache:
+            self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def host_ok(self):
+        p = self.server.server_port
+        return self.headers.get("Host", "") in (f"127.0.0.1:{p}", f"localhost:{p}")
+
+    def do_GET(self):
+        if not self.host_ok():
+            return self.reply({"error": "bad host"}, 403)
+        u = urllib.parse.urlparse(self.path)
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        try:
+            if u.path == "/":
+                return self.reply(asset("ui.html").read_bytes(), ctype="text/html; charset=utf-8")
+            if u.path == "/icon.png":
+                return self.reply(asset("icon.png").read_bytes(), ctype="image/png", cache=True)
+            if "slug" in q and not SLUG_RE.match(q["slug"]):
+                return self.reply({"error": "bad slug"}, 400)
+            if u.path == "/api/state":
+                return self.reply(state())
+            if u.path == "/api/search":
+                return self.reply(P.search(q["src"], q.get("q", ""), q.get("offset", 0), q.get("sort", "popular"), q.get("mc", "")))
+            if u.path == "/api/modsearch":
+                if q.get("src") == "curseforge":
+                    return self.reply(P.cf_search_mods(q.get("q", ""), q["slug"], int(q.get("offset", 0))))
+                return self.reply(P.search_mods(q.get("q", ""), q["slug"], q.get("offset", 0)))
+            if u.path == "/api/mcversions":
+                return self.reply(mclaunch.list_versions(q.get("snap") == "1"))
+            if u.path == "/api/loaders":
+                return self.reply(mclaunch.loader_versions(q["loader"], q["mc"]))
+            if u.path == "/api/log":
+                s, n = q["slug"], P.logn.get(q["slug"], 0)
+                if str(n) == q.get("n"):
+                    return self.reply({"n": n, "same": True})
+                return self.reply({"n": n, "lines": list(P.logs.get(s, []))})
+            if u.path == "/api/glog":
+                g = games.get(gkey(q["slug"], q.get("v") == "1"))
+                n = g["n"] if g else 0
+                if str(n) == q.get("n"):
+                    return self.reply({"n": n, "same": True})
+                return self.reply({"n": n, "lines": list(g["log"]) if g else []})
+            if u.path == "/api/mods/updates":
+                return self.reply(P.check_updates(q["slug"]))
+            if u.path == "/api/backups":
+                return self.reply(P.list_backups(q["slug"]))
+            if u.path == "/api/mods":
+                return self.reply(P.list_mods(q["slug"], q["side"]))
+            if u.path == "/api/props":
+                return self.reply(P.read_props(q["slug"]))
+            if u.path == "/api/javas":
+                return self.reply(P.find_javas())
+            if u.path == "/api/tex":
+                return self.reply(auth.texture(q["u"]), ctype="image/png", cache=True)
+            if u.path == "/api/skinlib":
+                return self.reply(auth.lib_list())
+            if u.path == "/api/musicfile":
+                f, ct = P.song_path(q["id"])
+                size, rng = f.stat().st_size, self.headers.get("Range", "")
+                m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
+                start, end, code = 0, size - 1, 200
+                if m and (m.group(1) or m.group(2)):
+                    if m.group(1):
+                        start = int(m.group(1))
+                        end = int(m.group(2)) if m.group(2) else size - 1
+                    else:
+                        start = max(0, size - int(m.group(2)))
+                    end, code = min(end, size - 1), 206
+                    if start > end:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                with open(f, "rb") as fh:
+                    fh.seek(start)
+                    body = fh.read(end - start + 1)
+                self.send_response(code)
+                self.send_header("Content-Type", ct)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if code == 206:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if u.path == "/api/update/check":
+                return self.reply(updater.check(q.get("force") == "1"))
+            if u.path == "/api/detail":
+                return self.reply(P.project_detail(q["src"], q["id"], q.get("kind", "pack")))
+            if u.path == "/api/launchers":
+                return self.reply(P.find_launcher_instances())
+            if u.path == "/api/bgfile":
+                data, ct = P.get_bg()
+                return self.reply(data, ctype=ct, cache=True) if data else self.reply({"error": "none"}, 404)
+            if u.path == "/api/skinfile":
+                return self.reply(auth.lib_get(q["id"]), ctype="image/png")
+        except Exception as e:
+            return self.reply({"error": str(e)}, 500)
+        self.reply({"error": "not found"}, 404)
+
+    def do_POST(self):
+        if self.path == "/api/import":
+            if not self.host_ok() or self.headers.get("X-Hearth") != "1":
+                return self.reply({"error": "forbidden"}, 403)
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 2_000_000_000:
+                return self.reply({"error": "That file is empty or too large."}, 400)
+            name = re.sub(r"[^\w.-]", "_", urllib.parse.unquote(self.headers.get("X-Filename", "pack.zip")))[-80:]
+            tmp = HOME / "tmp" / f"{int(time.time())}-{name}"
+            tmp.parent.mkdir(parents=True, exist_ok=True)
+            with open(tmp, "wb") as f:
+                left = n
+                while left:
+                    chunk = self.rfile.read(min(1 << 17, left))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            spawn(P.do_import, str(tmp))
+            return self.reply({"ok": True})
+        if self.path.startswith("/api/mod/upload"):
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+            if not self.host_ok() or self.headers.get("X-Hearth") != "1" or not SLUG_RE.match(q.get("slug", "")):
+                return self.reply({"error": "forbidden"}, 403)
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 400_000_000:
+                return self.reply({"error": "That file is empty or too large."}, 400)
+            try:
+                name = P.add_jar(q["slug"], urllib.parse.unquote(self.headers.get("X-Filename", "mod.jar")), self.rfile.read(n))
+                return self.reply({"ok": True, "name": name})
+            except (ValueError, OSError, KeyError) as e:
+                return self.reply({"error": str(e)}, 400)
+        if self.path == "/api/music/upload":
+            if not self.host_ok() or self.headers.get("X-Hearth") != "1":
+                return self.reply({"error": "forbidden"}, 403)
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 120_000_000:
+                return self.reply({"error": "Pick a song under 120 MB."}, 400)
+            try:
+                return self.reply({"ok": True, "id": P.add_song(urllib.parse.unquote(self.headers.get("X-Filename", "song.mp3")), self.rfile.read(n))})
+            except ValueError as e:
+                return self.reply({"error": str(e)}, 400)
+        if self.path == "/api/bg/upload":
+            if not self.host_ok() or self.headers.get("X-Hearth") != "1":
+                return self.reply({"error": "forbidden"}, 403)
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 25_000_000:
+                return self.reply({"error": "Pick an image under 25 MB."}, 400)
+            try:
+                return self.reply({"ok": True, "ver": P.save_bg(self.rfile.read(n))})
+            except ValueError as e:
+                return self.reply({"error": str(e)}, 400)
+        if not self.host_ok() or "application/json" not in self.headers.get("Content-Type", ""):
+            return self.reply({"error": "forbidden"}, 403)
+        b = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        slug = b.get("slug", "")
+        if slug and not SLUG_RE.match(slug):
+            return self.reply({"error": "bad slug"}, 400)
+        p, out = self.path, {"ok": True}
+
+        bg = spawn
+        try:
+            if p == "/api/install":
+                bg(P.do_install, b["src"], str(b["id"]), b.get("icon"))
+            elif p == "/api/instance/create":
+                out = {"ok": True, "slug": P.create_instance(b["name"], b["mc"], b["loader"], b.get("loader_ver"))}
+            elif p == "/api/mod/install":
+                bg(P.do_install_mod, slug, b["id"])
+            elif p == "/api/mod/toserver":
+                P.copy_mod_to_server(slug, b["name"])
+            elif p == "/api/mod/toggle":
+                P.toggle_mod(slug, b["side"], b["name"])
+            elif p == "/api/mod/delete":
+                P.mod_file(slug, b["side"], b["name"]).unlink()
+                if b["side"] == "client":
+                    P.forget_file(slug, b["name"].removesuffix(".disabled"))
+            elif p == "/api/game/launch":
+                bg(do_launch, slug, bool(b.get("vanilla")), bool(b.get("offline")))
+            elif p == "/api/instance/duplicate":
+                out = {"ok": True, "slug": P.duplicate_instance(slug)}
+            elif p == "/api/mods/update":
+                bg(P.do_update_mods, slug)
+            elif p == "/api/backup/create":
+                bg(P.do_backup, slug)
+            elif p == "/api/backup/delete":
+                P.delete_backup(slug, b["name"])
+            elif p == "/api/game/official":
+                bg(do_official, slug, bool(b.get("vanilla")))
+            elif p == "/api/game/stop":
+                stop_game(gkey(slug, bool(b.get("vanilla"))))
+            elif p == "/api/server/create":
+                bg(P.do_create_server, slug, int(b["ram_mb"]), bool(b.get("eula")))
+            elif p == "/api/update/install":
+                bg(updater.do_update)
+            elif p == "/api/shortcut":
+                out = {"ok": True, "path": create_shortcut(slug)}
+            elif p == "/api/job/control":
+                if b.get("action") not in ("pause", "resume", "cancel"):
+                    raise ValueError("bad action")
+                P.job_control(str(b["key"]), b["action"])
+            elif p == "/api/jobs/clear":
+                for k in [k for k, v in P.jobs.items() if v["done"]]:
+                    del P.jobs[k]
+            elif p == "/api/server/eula":
+                P.accept_eula(slug)
+            elif p == "/api/launchers/import":
+                bg(P.do_import_launcher, b["path"])
+            elif p == "/api/server/start":
+                P.start_server(slug)
+            elif p == "/api/server/stop":
+                P.send(slug, "stop")
+            elif p == "/api/server/restart":
+                bg(P.restart_server, slug)
+            elif p == "/api/server/cmd":
+                P.send(slug, b["text"])
+            elif p == "/api/cf/test":
+                P.cf_test(b.get("key"))
+            elif p == "/api/music/delete":
+                P.delete_song(b["id"])
+            elif p == "/api/bg/clear":
+                P.clear_bg()
+            elif p == "/api/settings":
+                P.save_settings(b)
+            elif p == "/api/pack/settings":
+                P.save_pack_settings(slug, b)
+            elif p == "/api/props":
+                P.write_props(slug, b["values"])
+            elif p == "/api/auth/start":
+                out = {"ok": True, "login": auth.start_login()}
+            elif p == "/api/auth/cancel":
+                auth.cancel_login()
+            elif p == "/api/auth/active":
+                auth.set_active(b["uuid"])
+            elif p == "/api/auth/remove":
+                auth.remove_account(b["uuid"])
+            elif p == "/api/auth/refresh":
+                auth.refresh_profile()
+            elif p == "/api/skin/upload":
+                data = skin_png_b64(b["data"])
+                sid = auth.lib_add(b.get("name") or "My skin", data, b.get("variant", "classic"))
+                if b.get("apply"):
+                    auth.upload_skin(data, b.get("variant", "classic"))
+                out = {"ok": True, "id": sid}
+            elif p == "/api/skin/apply":
+                meta = next((s for s in auth.lib_list() if s["id"] == b["id"]), None)
+                if not meta:
+                    raise ValueError("Skin not found")
+                auth.upload_skin(auth.lib_get(b["id"]), meta["variant"])
+            elif p == "/api/skin/username":
+                data, variant = auth.skin_from_username(b["name"].strip())
+                sid = auth.lib_add(b["name"].strip(), data, variant)
+                if b.get("apply"):
+                    auth.upload_skin(data, variant)
+                out = {"ok": True, "id": sid}
+            elif p == "/api/skin/reset":
+                auth.reset_skin()
+            elif p == "/api/skin/delete":
+                auth.lib_delete(b["id"])
+            elif p == "/api/cape":
+                auth.set_cape(b.get("id"))
+            elif p == "/api/open":
+                what = b.get("what", "minecraft")
+                if what == "data":
+                    P.open_folder(str(HOME))
+                elif what == "skins":
+                    P.open_folder(str(SKINS))
+                elif what in P.OPEN_OK and slug:
+                    P.open_folder(str(PACKS / slug / what))
+                else:
+                    return self.reply({"error": "bad folder"}, 400)
+            elif p == "/api/url":
+                u = urllib.parse.urlparse(b["url"])
+                host = (u.hostname or "").lower()
+                if u.scheme != "https" or not any(host == h or host.endswith("." + h) for h in OPEN_HOSTS):
+                    return self.reply({"error": "That link isn't allowed."}, 400)
+                webbrowser.open(b["url"])
+            elif p == "/api/delete":
+                if P.procs.get(slug) and P.procs[slug].poll() is None:
+                    return self.reply({"error": "Stop the server first"}, 400)
+                if game_running(slug) or game_running(slug + ":vanilla"):
+                    return self.reply({"error": "Close Minecraft first"}, 400)
+                shutil.rmtree(PACKS / slug, ignore_errors=True)
+            elif p == "/api/cache/clear":
+                shutil.rmtree(P.CACHE, ignore_errors=True)
+            else:
+                return self.reply({"error": "not found"}, 404)
+            self.reply(out)
+        except Exception as e:
+            self.reply({"error": str(e)}, 500)
+
+
+# ------------------------------------------------------------------ window
+def setup_logging():
+    """Windowed .exe builds have no console: send output to ~/.hearth/hearth.log."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    f = open(HOME / "hearth.log", "a", buffering=1, encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = f
+    if sys.stderr is None:
+        sys.stderr = f
+    print(f"--- {APP} started {time.ctime()} ---")
+
+
+def fatal(msg):
+    print("FATAL:", msg)
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                0, f"{msg}\n\nDetails: {HOME / 'hearth.log'}", APP, 0x10)
+        except Exception:
+            pass
+
+
+def find_chromium():
+    cands = []
+    if sys.platform == "win32":
+        for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"),
+                     os.environ.get("LOCALAPPDATA")):
+            if base:
+                cands += [Path(base) / r"Microsoft\Edge\Application\msedge.exe",
+                          Path(base) / r"Google\Chrome\Application\chrome.exe"]
+    elif sys.platform == "darwin":
+        cands = [Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+                 Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
+    else:
+        cands = [Path(p) for n in ("microsoft-edge", "google-chrome", "chromium", "chromium-browser")
+                 if (p := shutil.which(n))]
+    return next((str(c) for c in cands if c.exists()), None)
+
+
+def run_window(url):
+    try:                                   # best: native OS webview (lowest RAM)
+        import webview
+        os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
+        webview.create_window(APP, url, width=1280, height=820, min_size=(900, 600),
+                              background_color="#0d0f14")
+        webview.start(icon=str(asset("icon.ico" if sys.platform == "win32" else "icon.png")))
+        return
+    except Exception:
+        import traceback
+        print("Native window unavailable, falling back:\n" + traceback.format_exc())
+    exe = find_chromium()                  # next: Edge/Chrome in app mode, trimmed down
+    if exe:
+        subprocess.run([exe, f"--app={url}", f"--user-data-dir={HOME / 'window'}",
+                        "--window-size=1280,820", "--no-first-run", "--disable-extensions",
+                        "--disable-sync", "--disable-background-networking",
+                        "--renderer-process-limit=1", "--autoplay-policy=no-user-gesture-required", "--disable-features=Translate,MediaRouter"])
+        return
+    webbrowser.open(url)                   # last resort: default browser
+    print("Opened in your default browser. Close this process to quit.")
+    if getattr(sys, "frozen", False):
+        fatal("Hearth opened in your browser (no app window available).\n"
+              "Click OK to keep it running; end Hearth.exe in Task Manager to quit.")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+
+
+def main():
+    setup_logging()
+    try:
+        _main()
+    except Exception:
+        import traceback
+        fatal("Hearth crashed:\n" + traceback.format_exc()[-700:])
+
+
+def _main():
+    PACKS.mkdir(parents=True, exist_ok=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_port}"
+    if "--play" in sys.argv:
+        try:
+            s = sys.argv[sys.argv.index("--play") + 1]
+            if SLUG_RE.match(s):
+                url += f"/?play={s}"
+        except IndexError:
+            pass
+    print(f"{APP} running at {url}")
+    run_window(url)
+    P.stop_all_servers()                     # closing the window saves worlds and exits cleanly
+
+
+if __name__ == "__main__":
+    main()
