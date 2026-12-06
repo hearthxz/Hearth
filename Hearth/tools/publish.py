@@ -30,8 +30,10 @@ tag = "v" + ver
 log = open("CHANGELOG.md", encoding="utf-8").read()
 if not re.search(r"^## \[?%s\]?" % re.escape(ver), log, re.M):
     sys.exit(f"CHANGELOG.md has no section for {ver}. Add '## {ver}' with a few bullet points first.")
-if git("tag", "-l", tag):
-    sys.exit(f"Version {ver} was already released (tag {tag} exists). Raise VERSION in common.py first.")
+branch = git("rev-parse", "--abbrev-ref", "HEAD")
+git("fetch", "origin", "--tags", check=False)
+if git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
+    sys.exit(f"Version {ver} was already released (tag {tag} is on GitHub). Raise VERSION in common.py first.")
 if not re.search(r"\w+/\w+", open("assets/release.json").read().replace("OWNER/REPO", "")):
     sys.exit("Run: py set-repo.py YourName/hearth   first.")
 
@@ -39,9 +41,12 @@ print(f"Publishing Hearth {ver} ...")
 git("add", "-A")
 if git("status", "--porcelain"):
     git("commit", "-m", f"Hearth {ver}")
+print("Syncing with GitHub ...")
+git("pull", "--no-rebase", "--no-edit", "origin", branch)   # brings in anything changed on github.com
+if git("tag", "-l", tag):
+    git("tag", "-d", tag)          # left over from an earlier attempt that never reached GitHub
 git("tag", tag)
 print("Uploading (a GitHub sign-in window may open the first time) ...")
-branch = git("rev-parse", "--abbrev-ref", "HEAD")
 git("push", "origin", branch)
 git("push", "origin", tag)
 print(f"\nDone! GitHub is now building {tag}. In about 5 minutes the website and everyone's Hearth see version {ver}.")
