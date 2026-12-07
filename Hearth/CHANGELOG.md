@@ -2,6 +2,9 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.0.3
+- Fixed: the mod health check wrongly said "Minecraft will most likely crash" on popular modpacks such as Cobblemon, Fabulously Optimized and Vanilla Perfected. Some mods ship one file for several mod loaders; Hearth now only checks what that file needs on your instance's loader (for example, a Fabric instance no longer reports "needs neoforge").
+
 ## 3.0.2
 - Fixed: the Install button on modpack cards in Discover was cut off in a normal-size window. Narrow cards now hide the update date so the button always fits.
 - Smoother start: Hearth builds the first page behind the start screen and only shows it once it's ready, and the start animation is a little slower. Music and sounds start after it, so they don't make it stutter.

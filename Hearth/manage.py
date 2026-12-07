@@ -229,7 +229,7 @@ def _parse(z, depth=0):
             for kind in ("depends", "recommends", "breaks", "conflicts"):
                 for did, pred in (j.get(kind) or {}).items():
                     info["deps"].append({"id": did, "range": pred, "kind": {"depends": "required"}.get(kind, kind),
-                                         "style": "fabric"})
+                                         "style": "fabric", "loader": "fabric"})
             for n in j.get("jars", []) or []:
                 if isinstance(n, dict) and n.get("file"):
                     info["nested"].append(n["file"])
@@ -252,9 +252,10 @@ def _parse(z, depth=0):
             for kind, key in (("required", "depends"), ("breaks", "breaks")):
                 for d in q.get(key, []) or []:
                     if isinstance(d, str):
-                        info["deps"].append({"id": d, "range": "*", "kind": kind, "style": "fabric"})
+                        info["deps"].append({"id": d, "range": "*", "kind": kind, "style": "fabric", "loader": "quilt"})
                     elif isinstance(d, dict) and d.get("id") and not d.get("optional"):
-                        info["deps"].append({"id": d["id"], "range": d.get("versions", "*"), "kind": kind, "style": "fabric"})
+                        info["deps"].append({"id": d["id"], "range": d.get("versions", "*"), "kind": kind, "style": "fabric",
+                                             "loader": "quilt"})
             for n in q.get("jars", []) or []:
                 if isinstance(n, str):
                     info["nested"].append(n)
@@ -292,7 +293,7 @@ def _parse(z, depth=0):
                     continue
                 side = str(d.get("side", "BOTH")).upper()
                 info["deps"].append({"id": d["modId"], "range": d.get("versionRange", ""), "kind": kind,
-                                     "style": "maven", "side": side})
+                                     "style": "maven", "side": side, "loader": loader})
         if loader == "forge":
             for n in names:
                 if n.startswith("META-INF/jarjar/") and n.endswith(".jar"):
@@ -383,6 +384,21 @@ def _loader_ok(info, loader, mc):
     return False
 
 
+# Which loader's metadata a jar is read with, best first. Jars made for several loaders carry
+# requirements for each of them (e.g. "needs neoforge" in a Fabric + NeoForge jar); only the
+# ones for the loader that will actually load the jar apply.
+DEP_SOURCES = {"fabric": ("fabric",), "quilt": ("quilt", "fabric"), "neoforge": ("neoforge", "forge"),
+               "forge": ("forge",)}
+
+
+def _deps_for(info, loader):
+    """The jar's requirements that apply when this instance's loader loads it."""
+    for src in DEP_SOURCES.get(loader, ()):
+        if src in info["loaders"]:
+            return [d for d in info["deps"] if d.get("loader", src) == src]
+    return info["deps"]
+
+
 def scan_instance(slug, side="client"):
     """[(file, enabled, info|None)] for every mod file of an instance."""
     d = P.mods_dir(slug, side)
@@ -456,7 +472,7 @@ def health(slug, side="client"):
             issues.append({"level": "warn", "kind": "side", "file": f, "mod": name,
                            "text": f"{name} only works in the game (client), not on a server. It can crash the server.",
                            "fix": {"action": "disable", "file": f, "label": "Disable on server"}})
-        for d in info["deps"]:
+        for d in _deps_for(info, loader):
             did, rng, kind = d["id"], d["range"], d["kind"]
             if side == "server" and d.get("side") == "CLIENT":
                 continue
