@@ -41,12 +41,14 @@ html.hasbg .modal,html.hasbg .menu{background:color-mix(in srgb,var(--s1) 95%,tr
 .fnt{padding:9px 14px;font-size:15px}
 
 /* splash */
-#splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0c0e13;color:#e8ebf1;transition:opacity .3s ease}
+#splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0c0e13;color:#e8ebf1;transition:opacity .6s cubic-bezier(.4,0,.2,1);will-change:opacity;contain:strict}
 #splash.out{opacity:0;pointer-events:none}
-#splash .in{display:flex;flex-direction:column;align-items:center;gap:14px}
-#splash img{width:76px;height:76px;border-radius:18px;animation:logoin .5s cubic-bezier(.2,.9,.3,1.1) both}
-#splash .t{font-weight:800;font-size:22px;letter-spacing:.3em;margin-left:.3em;animation:textin .5s .1s cubic-bezier(.2,.8,.2,1) both}
-#splash .b{width:150px;height:3px;border-radius:3px;background:#ffffff14;overflow:hidden}#splash .b i{display:block;height:100%;width:40%;background:var(--ac);border-radius:3px;animation:ind 1s ease-in-out infinite}
+#splash .in{display:flex;flex-direction:column;align-items:center;gap:14px;transition:transform .6s cubic-bezier(.4,0,.2,1);will-change:transform}
+#splash.out .in{transform:scale(1.06)}
+#splash img{width:76px;height:76px;border-radius:18px;animation:logoin .9s cubic-bezier(.2,.9,.3,1.08) both;will-change:transform,opacity}
+#splash .t{font-weight:800;font-size:22px;letter-spacing:.3em;margin-left:.3em;animation:textin .8s .25s cubic-bezier(.2,.8,.2,1) both;will-change:transform,opacity}
+#splash .b{width:150px;height:3px;border-radius:3px;background:#ffffff14;overflow:hidden;animation:fade .6s .45s both}#splash .b i{display:block;height:100%;width:40%;background:var(--ac);border-radius:3px;animation:ind 1.4s ease-in-out infinite;will-change:transform}
+/* 3.0.2: slower, GPU-only intro; the page is built under the splash and shown only once it has painted (see reveal() in the script) */
 @keyframes logoin{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @keyframes textin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fade{from{opacity:0}to{opacity:1}}
@@ -212,7 +214,10 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 .dc .bn::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,var(--s1))}
 .dc .bd{padding:0 16px 14px;margin-top:-28px;position:relative;display:flex;flex-direction:column;gap:8px;flex:1}
 .dc .av{box-shadow:0 0 0 3px var(--s1)}
-.dc .ft{display:flex;align-items:center;gap:12px;margin-top:auto;color:var(--mut);font-size:12.5px}
+.dc{container-type:inline-size}
+.dc .ft{display:flex;align-items:center;gap:6px 12px;margin-top:auto;color:var(--mut);font-size:12.5px;flex-wrap:wrap}
+.dc .ft .btn{flex:none;margin-left:auto}/* 3.0.2: Install was cut off on narrow cards */
+@container (max-width:340px){.dc .ft{gap:6px 9px}.dc .ft span[title^=Updated]{display:none}}
 .dc .ft>span{white-space:nowrap}
 .dc .ft span{display:inline-flex;gap:4px;align-items:center}.dc .ft svg{width:13px;height:13px}
 
@@ -428,7 +433,7 @@ function tone(f,t,dur,vol,type,dests,att=.015){const c=AU.ctx,o=c.createOscillat
 const auLive=()=>AU.ctx&&AU.ctx.state==='running';
 function sfx(kind){if(!AU.cfg.ui||!auLive())return;const c=AU.ctx,t=c.currentTime+.01,v=AU.cfg.uivol/100*.3;
   const out=[AU.sfx],wet=[AU.sfx,AU.rev];
-  if(kind==='start'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(f,t+i*.11,1.4,v*.9,'sine',wet,.02);tone(f*2,t+i*.11,.8,v*.18,'sine',out,.02)})}
+  if(kind==='start'){/* 3.0.2: start chime at about half its old loudness */[523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(f,t+i*.13,1.5,v*.45,'sine',wet,.03);tone(f*2,t+i*.13,.8,v*.08,'sine',out,.03)})}
   else if(kind==='done'){tone(783.99,t,.9,v*.8,'sine',wet);tone(1174.66,t+.09,1.1,v*.7,'sine',wet)}
   else if(kind==='err'){tone(246.94,t,.6,v*.8,'triangle',out);tone(196,t+.12,.8,v*.7,'triangle',out)}
   else if(kind==='tick'){tone(1500,t,.05,v*.28,'sine',out,.004)}}
@@ -451,7 +456,7 @@ function auMusic(on){if(!auInit())return;const c=AU.ctx;AU.want=on;
   if(on)AU.mus.gain.setTargetAtTime(AU.cfg.mvol/100*.9,c.currentTime,1.5);
   else if(AU.playing){AU.mus.gain.setTargetAtTime(0,c.currentTime,.7);auHalt()}}
 const audioCfg=()=>Object.assign({ui:true,uivol:60,music:true,mvol:25},S.settings.audio||{});
-function auSync(){const a=audioCfg();AU.cfg=a;
+function auSync(){const a=audioCfg();AU.cfg=a;if(!booted)return;
   const want=a.music&&a.mvol>0&&!document.hidden&&!S.packs.some(p=>p.playing);if(want!==AU.want||(want&&AU.ctx))auMusic(want);
   if(AU.playing&&AU.ctx&&(a.song||'ambient')!==AU.cur){auHalt();setTimeout(()=>{if(AU.want&&!AU.playing)auStart()},350)}}
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().then(auSync);else if(!AU.ctx){auInit();auSync()}},{capture:true}));
@@ -1489,8 +1494,15 @@ async function doPoll(){const a=sig();const prevJobs=new Set(S.jobs.filter(j=>!j
   if(route.page==='instance'){glog();slog()}}
 async function tick(){if(!document.hidden)try{await poll()}catch(e){}setTimeout(tick,(S.jobs.some(j=>!j.done)||S.packs.some(p=>p.running||p.playing||p.playing_vanilla)||S.login.status==='waiting')?1000:5000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
-const hideSplash=()=>{const s=$('splash');if(!s)return;s.classList.add('out');setTimeout(()=>s.remove(),320)};
-setTimeout(()=>{auInit();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().catch(()=>{});setTimeout(()=>{S.settings&&S.settings.audio&&(AU.cfg=audioCfg());sfx('start')},60)},350);
+/* startup (3.0.2): build the first page under the splash, let it paint, then fade the splash out.
+   Audio (reverb buffer, music, start chime) waits until the reveal so it doesn't compete with the intro animation. */
+const T0=performance.now();let booted=false;
+const frames=n=>new Promise(r=>{const f=()=>--n<=0?r():requestAnimationFrame(f);requestAnimationFrame(f)});
+const hideSplash=async()=>{const s=$('splash');if(!s||s.classList.contains('out'))return;
+  await Promise.race([frames(2),new Promise(r=>setTimeout(r,400))]);/* rAF stops in a minimized window */await new Promise(r=>setTimeout(r,Math.max(450,1500-(performance.now()-T0))));
+  s.classList.add('out');setTimeout(()=>s.remove(),700);
+  setTimeout(()=>{booted=true;if(S.settings&&S.settings.audio)AU.cfg=audioCfg();auInit();
+    const go2=()=>{sfx('start');auSync()};if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().then(go2,()=>{});else go2()},120)};
 poll().then(()=>{const sp=S.settings.start_page;if(sp&&sp!=='home'&&!new URLSearchParams(location.search).get('play'))route={page:sp};render();tick();hideSplash();bootExtras()},()=>{render();tick();hideSplash()});
 function bootExtras(){const q=new URLSearchParams(location.search).get('play');
   if(q){history.replaceState(null,'',location.pathname);const p=pk(q);if(p){go('instance',{slug:q,tab:'overview'});setTimeout(()=>play(p,false),1200)}}

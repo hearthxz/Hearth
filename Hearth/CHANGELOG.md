@@ -2,6 +2,11 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.0.2
+- Fixed: the Install button on modpack cards in Discover was cut off in a normal-size window. Narrow cards now hide the update date so the button always fits.
+- Smoother start: Hearth builds the first page behind the start screen and only shows it once it's ready, and the start animation is a little slower. Music and sounds start after it, so they don't make it stutter.
+- The start sound is about half as loud.
+
 ## 3.0.1
 - Fixed: you couldn't scroll any page in Hearth 3.0. Every page scrolls again with the mouse wheel and scrollbar.
 - The filter panel in Discover and Library, the Settings menu and the instance tabs now scroll on their own when they are taller than the window, so every category and option can be reached.
