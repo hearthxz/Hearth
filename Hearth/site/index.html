@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hearth – Minecraft launcher with built-in home servers</title>
-<meta name="description" content="Hearth is a Windows launcher for modded Minecraft. Install Modrinth and CurseForge modpacks in one click, play them, and host a server for the same pack on your own PC.">
+<title>Hearth – modded Minecraft launcher for Windows</title>
+<meta name="description" content="Hearth is a free Windows launcher for modded Minecraft. Install Modrinth and CurseForge modpacks in one click, fix mod problems before they crash, and host a server for the same pack on your own PC.">
 <link rel="icon" href="favicon.png">
 <style>
 :root{--bg:#0a0c12;--s1:#10131c;--s2:#161a26;--ln:#232838;--tx:#eef1f8;--mut:#8f99b3;--a:#ff8a1f;--a2:#ffd05a;--ok:#2fd08f}
@@ -39,90 +39,107 @@ section{padding:78px 0}h2{font-size:clamp(26px,4vw,38px);margin:0 0 12px;letter-
 .note{max-width:620px;margin:22px auto 0;font-size:13.5px;color:var(--mut)}
 details{background:var(--s1);border:1px solid var(--ln);border-radius:14px;padding:16px 20px;margin-bottom:10px}summary{cursor:pointer;font-weight:600}details p{color:var(--mut);margin:10px 0 0}
 footer{border-top:1px solid var(--ln);padding:36px 0;color:var(--mut);font-size:13.5px;text-align:center}footer p{max-width:700px;margin:6px auto}
+.shot img{cursor:zoom-in}
+#features .grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+#tour .sub{margin-bottom:56px}
+#lb{position:fixed;inset:0;z-index:20;background:rgba(5,6,10,.92);display:grid;place-items:center;padding:24px;cursor:zoom-out}
+#lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.8)}
 </style></head><body>
-<nav><div class="wrap"><b><img src="img/icon.png" alt="">Hearth</b><a class="l" href="#features">Features</a><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><span class="sp"></span><a class="btn sm dlbtn" href="#download">Download</a></div></nav>
+<nav><div class="wrap"><b><img src="img/icon.png" alt="">Hearth</b><a class="l" href="#features">Features</a><a class="l" href="#tour">Tour</a><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><span class="sp"></span><a class="btn sm dlbtn" href="https://github.com/hearthxz/Hearth/releases/latest/download/HearthSetup.exe" download>Download</a></div></nav>
 
 <header class="hero"><div class="wrap">
 <img class="i" src="img/icon.png" alt="Hearth logo">
 <h1>Modded Minecraft,<br><em>ready in one click.</em></h1>
-<p class="lead">Hearth is a fast, lightweight launcher for Windows. Install Modrinth and CurseForge modpacks instantly, play them, and host a server for the same pack on your own PC – no hosting fees.</p>
-<div class="cta"><a class="btn dlbtn" href="#download">⬇ Download for Windows</a><a class="btn g" href="#features">See what it does</a></div>
+<p class="lead">Hearth is a free launcher for modded Minecraft on Windows. Install Modrinth and CurseForge modpacks in one click, keep your mods healthy and up to date, and host a server for the same pack on your own PC.</p>
+<div class="cta"><a class="btn dlbtn" href="https://github.com/hearthxz/Hearth/releases/latest/download/HearthSetup.exe" download>⬇ Download for Windows</a><a class="btn g" href="#tour">Take the tour</a></div>
 <div class="meta" id="hmeta">Windows 10 / 11 · Free</div>
-<div class="shot"><img src="img/library.jpg" alt="Hearth home screen" width="1280" height="820"></div>
+<div class="shot"><img src="img/home.jpg" alt="Hearth Home: the instance you picked on a big stage, with your other instances in a dock below" width="1280" height="800"></div>
 </div></header>
 
 <section id="features"><div class="wrap">
 <h2>Everything you need to play modded</h2>
-<p class="sub">One app for finding, installing, playing and hosting – with no folders to dig through.</p>
+<p class="sub">One app for finding, installing, fixing, playing and hosting – with no folders to dig through.</p>
 <div class="grid">
-<div class="card"><div class="ic">⚡</div><h3>Instant modpack installs</h3><p>Browse Modrinth and CurseForge inside the app, read full descriptions and screenshots, then install with one click. Mods, loader and Minecraft are set up for you.</p></div>
-<div class="card"><div class="ic">🖥</div><h3>Host your own server</h3><p>Turn any pack into a server on your own PC. Hearth picks a sensible amount of RAM for your hardware, handles the EULA, and gives you simple on/off settings for common server options, plus live stats while it runs.</p></div>
-<div class="card"><div class="ic">🎮</div><h3>Play your way</h3><p>Launch with mods or vanilla, hand off to the official Minecraft Launcher, play in offline mode, or sign in with a Microsoft account to launch directly and manage your skin.</p></div>
-<div class="card"><div class="ic">🧩</div><h3>Your own instances</h3><p>Create instances for any Minecraft version with Vanilla, Fabric, Quilt, Forge or NeoForge. Add mods from Modrinth or CurseForge, drop in .jar files, and update them when new versions arrive.</p></div>
-<div class="card"><div class="ic">⏯</div><h3>Downloads you control</h3><p>A dedicated Downloads page shows everything in progress. Pause, resume or cancel any download, and cancelled installs clean up after themselves.</p></div>
-<div class="card"><div class="ic">🎨</div><h3>Made to look yours</h3><p>Choose an accent colour, light or dark mode, font, interface size and a background. It stays smooth and light on memory, even while a game runs.</p></div>
-<div class="card"><div class="ic">🗂</div><h3>Manage everything</h3><p>Right-click an instance to rename, duplicate, open its folder, add a desktop shortcut or delete it. Back up servers and import packs from files, the CurseForge app or Prism.</p></div>
-<div class="card"><div class="ic">🔄</div><h3>Updates that ask first</h3><p>When a new version is out, Hearth lets you know on launch. You choose to update now or later – it never installs anything on its own.</p></div>
+<div class="card"><div class="ic">⚡</div><h3>One-click modpacks</h3><p>Browse Modrinth and CurseForge inside the app, filter by Minecraft version, loader and category, read the full project page, then install. Mods, loader and Minecraft are set up for you.</p></div>
+<div class="card"><div class="ic">🩺</div><h3>Mod health check</h3><p>Before the game starts, Hearth checks for missing or switched-off dependencies, the wrong loader or Minecraft version, conflicts and duplicates – and fixes them in one click. Missing dependencies install automatically.</p></div>
+<div class="card"><div class="ic">🔄</div><h3>Per-mod updates</h3><p>See which mods have updates, update all of them or just one, or pick an exact version. Hearth can save a snapshot first, so an update never costs you a working setup.</p></div>
+<div class="card"><div class="ic">💥</div><h3>Crash explainer</h3><p>If Minecraft closes unexpectedly, Hearth reads the log and tells you the likely reason in plain words, instead of leaving you with a wall of errors.</p></div>
+<div class="card"><div class="ic">💾</div><h3>Backups, worlds and configs</h3><p>Back up a whole instance or a single world and restore it as a copy. Browse your worlds, edit mod configs safely (the last 5 versions are kept), and undo deletes from the trash for 7 days.</p></div>
+<div class="card"><div class="ic">🖥</div><h3>Host your own server</h3><p>Turn any pack into a server on your own PC – no hosting fees. Hearth sizes the RAM for your hardware and shows live memory, CPU, ping and players while it runs.</p></div>
+<div class="card"><div class="ic">📦</div><h3>Share your pack</h3><p>Export any instance as a Modrinth <b>.mrpack</b> file so friends can install exactly the same mods. Import packs from files, the CurseForge app or Prism.</p></div>
+<div class="card"><div class="ic">💬</div><h3>Discord activity</h3><p>Optionally show what you're playing on your Discord profile. You choose what's shown, and it never shows your username or IP address.</p></div>
+<div class="card"><div class="ic">⬆</div><h3>Keeps itself up to date</h3><p>When a new version is out, Hearth tells you as it starts and shows what's new. One click updates it – nothing installs without your say-so.</p></div>
 </div></div></section>
 
-<section style="padding-top:0"><div class="wrap">
-<div class="row"><div class="tx"><h3>Find the right pack</h3><p>Discover popular modpacks from Modrinth and CurseForge in one place. Sort, filter by version, and keep scrolling – the list loads as you go.</p><ul><li>Full project pages with descriptions and galleries</li><li>One-click install with live progress</li></ul></div><div class="shot"><img loading="lazy" src="img/discover.jpg" alt="Discover modpacks"></div></div>
-<div class="row"><div class="tx"><h3>Run a server for the same pack</h3><p>Everyone plays the same mods. Set up the server from your instance and manage it from the same window, with live memory, CPU, latency and player numbers.</p><ul><li>Memory chosen to match your PC</li><li>Live RAM, CPU, ping and players with graphs</li><li>Toggle properties like online mode and PvP without editing files</li><li>World backups in one click</li></ul></div><div class="shot"><img loading="lazy" src="img/server.jpg" alt="Server properties"></div></div>
-<div class="row"><div class="tx"><h3>Keep your mods tidy</h3><p>See what is installed, switch mods on and off, check for updates and add more from Modrinth or CurseForge.</p></div><div class="shot"><img loading="lazy" src="img/mods.jpg" alt="Mod management"></div></div>
-<div class="row"><div class="tx"><h3>Always in control</h3><p>Pause or cancel any download from the Downloads page, and personalise the app to match your setup.</p></div><div class="shot"><img loading="lazy" src="img/downloads.jpg" alt="Downloads page"></div></div>
+<section id="tour" style="padding-top:0"><div class="wrap">
+<h2>Take a look around</h2><p class="sub">Real screenshots of Hearth 3. Click any picture to see it bigger.</p>
+<div class="row"><div class="tx"><h3>All your instances, organised</h3><p>The Library keeps every instance in one place. The filter panel on the left narrows it down; the cards show what each one runs and when you last played.</p><ul><li>Favorites, groups, notes and a colour per instance</li><li>Filters for modded, vanilla, servers, updates and problems</li><li>Press Ctrl+K anywhere to search, jump or start a game</li></ul></div><div class="shot"><img loading="lazy" src="img/library.jpg" alt="Library with filters and instance cards" width="1280" height="800"></div></div>
+<div class="row"><div class="tx"><h3>Find the right pack</h3><p>Discover modpacks and mods from Modrinth and CurseForge in one place. Filter on the left, scroll on the right – the list loads as you go.</p><ul><li>Filter by source, Minecraft version, loader and category</li><li>Full project pages with descriptions, galleries and versions</li><li>One-click install with live progress</li></ul></div><div class="shot"><img loading="lazy" src="img/discover.jpg" alt="Discover modpacks" width="1280" height="800"></div></div>
+<div class="row"><div class="tx"><h3>Problems fixed before they crash</h3><p>The Mods tab lists everything installed with its icon and version. If something is off, Hearth says what and offers the fix right next to it.</p><ul><li>Missing and switched-off dependencies, wrong versions, conflicts</li><li>Turn mods on and off, update one or all</li><li>Deleted mods go to the trash, with Undo</li></ul></div><div class="shot"><img loading="lazy" src="img/mods.jpg" alt="Mods tab with a health check problem and its fix" width="1280" height="800"></div></div>
+<div class="row"><div class="tx"><h3>Your worlds, safe</h3><p>Every instance has tabs for Worlds, Backups and Configs. See each world's name, game mode and version, back it up in one click, and restore whole instances as a copy so nothing gets overwritten.</p></div><div class="shot"><img loading="lazy" src="img/worlds.jpg" alt="Worlds tab of an instance" width="1280" height="800"></div></div>
+<div class="row"><div class="tx"><h3>Run a server for the same pack</h3><p>Everyone plays the same mods. Set up a server from your instance and manage it from the same window.</p><ul><li>Memory chosen to match your PC</li><li>Live RAM, CPU, ping and players with graphs</li><li>Switch options like online mode and PvP without editing files</li></ul></div><div class="shot"><img loading="lazy" src="img/server.jpg" alt="Server properties as simple switches" width="1280" height="800"></div></div>
+<div class="row"><div class="tx"><h3>Made to look yours</h3><p>Pick an accent colour, light or dark mode, font, interface size and background. Settings save as you change them and have a search box.</p></div><div class="shot"><img loading="lazy" src="img/settings.jpg" alt="Settings" width="1280" height="800"></div></div>
 </div></section>
 
 <section id="how" style="background:var(--s1)"><div class="wrap">
 <h2>How it works</h2><p class="sub">From download to in-game in a few minutes.</p>
-<div class="steps"><div class="card"><h3>Install Hearth</h3><p>Run the installer. It adds a Start Menu entry and, if you like, a desktop shortcut.</p></div><div class="card"><h3>Pick a pack</h3><p>Open Discover, choose a modpack and press Install.</p></div><div class="card"><h3>Play</h3><p>Press Play. Hearth downloads what's needed and starts the game.</p></div><div class="card"><h3>Invite friends</h3><p>Create a server from the same pack and let your friends join.</p></div></div>
+<div class="steps"><div class="card"><h3>Install Hearth</h3><p>Run the installer. It adds a Start Menu entry and, if you like, a desktop shortcut.</p></div><div class="card"><h3>Pick a pack</h3><p>Open Discover, choose a modpack and press Install – or make your own instance and add mods.</p></div><div class="card"><h3>Play</h3><p>Press Play. Hearth checks your mods, downloads what's needed (Java too) and starts the game.</p></div><div class="card"><h3>Invite friends</h3><p>Create a server from the same pack, or send them the pack as an .mrpack file.</p></div></div>
 </div></section>
 
 <section id="download"><div class="wrap"><div class="dl">
 <img src="img/icon.png" width="72" height="72" style="border-radius:18px" alt="">
 <h2 style="margin-top:14px">Download Hearth</h2>
 <p class="sub" style="margin-bottom:24px" id="dlsub">Free for Windows 10 and 11.</p>
-<a class="btn" id="dlmain" href="#">⬇ Download HearthSetup.exe</a>
-<div class="meta" id="dlmeta"></div>
+<a class="btn" id="dlmain" href="https://github.com/hearthxz/Hearth/releases/latest/download/HearthSetup.exe" download>⬇ Download HearthSetup.exe</a>
+<div class="meta" id="dlmeta">Always the latest version</div>
 <div class="notes" id="notes"><h4>What's new</h4><div id="notesbody"></div></div>
-<p class="note">Java is downloaded automatically when needed. Hearth is new and its installer isn't code-signed yet, so Windows may show a "Windows protected your PC" notice: choose <b>More info → Run anyway</b>. You can always check the SHA-256 checksum on the release page.</p>
+<p class="note">Java is downloaded automatically when needed. Hearth is new and its installer isn't code-signed yet, so Windows may show a "Windows protected your PC" notice: choose <b>More info → Run anyway</b>.</p>
 </div></div></section>
 
 <section id="faq" style="background:var(--s1)"><div class="wrap" style="max-width:760px">
 <h2>Questions</h2><p class="sub">Quick answers.</p>
 <details><summary>Is Hearth free?</summary><p>Yes. Hearth is free to use. You need your own copy of Minecraft: Java Edition to play online.</p></details>
+<details><summary>Why does Windows warn me when I run the installer?</summary><p>Windows SmartScreen warns about apps that aren't code-signed and haven't been downloaded by many people yet. Hearth isn't signed yet, so choose <b>More info → Run anyway</b>. The warning goes away on its own as more people use it.</p></details>
 <details><summary>Do I need a CurseForge key?</summary><p>Modrinth works out of the box. CurseForge's catalogue is provided through their official API, which needs a free personal key – you can paste it once in Settings. You can also import CurseForge packs from a file or from the CurseForge app.</p></details>
+<details><summary>My game crashed. What now?</summary><p>Open the instance: Hearth shows the likely reason and, when it's a mod problem, the health check offers a fix. You can also restore a backup or snapshot as a copy.</p></details>
 <details><summary>How does the server part work?</summary><p>The server runs on your own computer, so there are no hosting costs. Your PC needs to stay on while friends play, and you may need to forward a port on your router for people outside your network.</p></details>
-<details><summary>Can I play without a Microsoft account?</summary><p>Yes. Offline mode lets you launch single-player and servers that allow it, or you can hand off to the official launcher for online play.</p></details>
-<details><summary>How do updates work?</summary><p>When a new version is published, Hearth tells you the next time it opens and shows what's changed. You pick Update now or Later – nothing is installed without your say-so.</p></details>
+<details><summary>Can I play without a Microsoft account?</summary><p>Yes. Offline mode lets you launch single-player and servers that allow it, or you can hand off to the official Minecraft Launcher for online play.</p></details>
+<details><summary>How do updates work?</summary><p>When a new version is published, Hearth tells you the next time it opens and shows what's changed. You pick Update now or Later.</p></details>
 <details><summary>How do I uninstall it?</summary><p>Use Windows Settings → Apps → Hearth. The uninstaller asks whether you also want to remove your instances and worlds.</p></details>
 </div></section>
 
 <footer><div class="wrap"><p><b style="color:var(--tx)">Hearth</b> <span id="fver"></span></p>
 <p>Hearth is an independent project and is not affiliated with, endorsed by or sponsored by Mojang, Microsoft, Modrinth or CurseForge. Minecraft is a trademark of Mojang AB. Modpack and mod content belongs to its authors and is provided by Modrinth and CurseForge.</p></div></footer>
 
+<div id="lb" role="dialog" aria-label="Screenshot" hidden><img alt=""></div>
+
 <script src="config.js"></script>
 <script>
 (function(){
+  // The Download buttons link straight to the installer file, so the browser just downloads it.
+  // The GitHub API is only used in the background to show the version, size and release notes.
   var repo=window.HEARTH_REPO||"", ok=/^[\w.-]+\/[\w.-]+$/.test(repo)&&repo.indexOf("OWNER/")!==0;
-  var rel="https://github.com/"+repo+"/releases/latest", main=document.getElementById("dlmain");
+  var direct="https://github.com/"+repo+"/releases/latest/download/HearthSetup.exe";
   function esc(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function md(t){var out="",inl=false;t.split(/\r?\n/).forEach(function(l){var m=l.match(/^\s*[-*]\s+(.*)/);
     if(m){if(!inl){out+="<ul>";inl=true}out+="<li>"+esc(m[1]).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")+"</li>"}
     else{if(inl){out+="</ul>";inl=false}}});return out+(inl?"</ul>":"")}
-  if(!ok){main.href="#";main.onclick=function(e){e.preventDefault();alert("The download isn't published yet.")};
+  var btns=document.querySelectorAll("#dlmain,.dlbtn");
+  if(!ok){[].forEach.call(btns,function(b){b.href="#";b.onclick=function(e){e.preventDefault();alert("The download isn't published yet.")}});
     document.getElementById("dlmeta").textContent="Coming soon";return}
-  main.href=rel;
-  document.getElementById("hmeta").innerHTML='Windows 10 / 11 · Free · <a href="'+rel+'">release page</a>';
-  [].forEach.call(document.querySelectorAll(".dlbtn"),function(b){b.href="#download"});
+  [].forEach.call(btns,function(b){b.href=direct});
   fetch("https://api.github.com/repos/"+repo+"/releases/latest").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
     var a=(j.assets||[]).filter(function(x){return x.name==="HearthSetup.exe"})[0];
-    var v=(j.tag_name||"").replace(/^v/,"");
-    if(a)main.href=a.browser_download_url;
-    main.textContent="⬇ Download HearthSetup.exe";
-    var mb=a?(a.size/1048576).toFixed(0)+" MB · ":"";
-    document.getElementById("dlmeta").textContent="Version "+v+" · "+mb+"Windows 10 / 11"+(j.published_at?" · released "+new Date(j.published_at).toLocaleDateString():"");
+    var v=(j.tag_name||"").replace(/^v/,""), mb=a?Math.round(a.size/1048576)+" MB":"";
+    document.getElementById("dlmeta").textContent="Version "+v+(mb?" · "+mb:"")+" · Windows 10 / 11"+(j.published_at?" · released "+new Date(j.published_at).toLocaleDateString():"");
+    document.getElementById("hmeta").textContent="Version "+v+" · Windows 10 / 11 · Free"+(mb?" · "+mb:"");
     document.getElementById("fver").textContent="· version "+v;
     var h=md(j.body||"");if(h){document.getElementById("notesbody").innerHTML=h;document.getElementById("notes").style.display="block"}
-  }).catch(function(){document.getElementById("dlmeta").textContent="See the release page for the latest version."});
+  }).catch(function(){});
+  // Click a screenshot to see it bigger
+  var lb=document.getElementById("lb"), li=lb.querySelector("img");
+  [].forEach.call(document.querySelectorAll(".shot img"),function(im){im.onclick=function(){li.src=im.src;li.alt=im.alt;lb.hidden=false}});
+  lb.onclick=function(){lb.hidden=true};
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")lb.hidden=true});
 })();
 </script></body></html>
