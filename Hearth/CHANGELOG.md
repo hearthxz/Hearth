@@ -2,6 +2,11 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.0.1
+- Fixed: you couldn't scroll any page in Hearth 3.0. Every page scrolls again with the mouse wheel and scrollbar.
+- The filter panel in Discover and Library, the Settings menu and the instance tabs now scroll on their own when they are taller than the window, so every category and option can be reached.
+- Fixed instance, Library, Discover and Settings pages being slightly wider than the window (sideways scrollbar) in small windows.
+
 ## 3.0.0
 - All-new layout. Navigation moved to a top bar with search (Ctrl+K), a downloads button that shows live progress, music, settings and your account.
 - New Home: a big stage for the instance you pick, with Play and its stats, and a dock of all your instances underneath. Activity and popular modpacks sit below.
