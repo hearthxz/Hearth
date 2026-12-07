@@ -80,4 +80,4 @@ def do_update():
         time.sleep(1.2)
         os._exit(0)
     except Exception as e:
-        P.setjob(job, f"Update failed: {e}", done=True, err=True)
+        P.fail(job, "Update failed", e)

@@ -2,6 +2,31 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.0.0
+- All-new layout. Navigation moved to a top bar with search (Ctrl+K), a downloads button that shows live progress, music, settings and your account.
+- New Home: a big stage for the instance you pick, with Play and its stats, and a dock of all your instances underneath. Activity and popular modpacks sit below.
+- Library and Discover have a filter panel on the left: favorites, modded, vanilla, servers, updates, problems, groups, categories, Minecraft version and mod loader.
+- Instance pages have tabs down the side: Overview, Mods, Add content, Worlds, Backups, Configs, Server and Settings.
+- Downloads open as a drawer over any page, with speed, time left, pause, retry and Open.
+- Settings and Account open full-screen. Press Esc to go back. Settings save as you change them and have a search box.
+- Mod health check before launch: missing or disabled dependencies, wrong loader or Minecraft version, conflicts and duplicates, with one-click fixes. Missing dependencies are installed automatically.
+- Per-mod updates, installing a specific mod version, and mod icons read from the mod files.
+- Crash explanations: if Minecraft closes unexpectedly, Hearth tells you the likely reason.
+- Backups: save an instance (or only its mods) and restore it as a copy. Back up single worlds. The Worlds tab shows each world's name, game mode and version.
+- Config editor for mod configs. It checks JSON before saving and keeps the last 5 versions.
+- Deleted mods and worlds go to a trash for 7 days, with Undo.
+- Export an instance as a Modrinth .mrpack.
+- Per-instance window size, fullscreen, join a server on start, JVM presets (Performance, Low memory), group, notes and color.
+- Storage overview with safe cleanup of unused cache files.
+- Fixed: reinstalling a modpack overwrote the existing instance. It now makes a new one.
+- Fixed: settings could be lost when two changes were saved at the same moment.
+- Fixed: games or servers could freeze when their log had non-English characters.
+- Fixed: the server picked the wrong Java for newer Minecraft versions.
+- Fixed: big modpacks no longer load fully into memory while installing.
+- Fixed: CurseForge packs installed an older file instead of the main one.
+- Fixed: plain-language error messages instead of raw errors (for example when a file is in use by the game).
+- Faster and lighter: the library is cached, search caches are capped, and the app starts quicker.
+
 ## 2.4.0
 - New: Discord activity. Show what you are playing or looking at in Hearth on your Discord profile (off by default; turn it on in Settings, Discord activity). Choose whether pack names, the elapsed timer, what you browse and hosted servers are shown. It never shows your username or IP address.
 - Gameplay is shown when Hearth starts the game itself (Offline or Hearth sign-in). It can't be detected when you play through the official Minecraft Launcher hand-off.

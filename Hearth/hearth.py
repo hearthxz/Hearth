@@ -16,6 +16,7 @@ import auth, mclaunch, packs as P
 import common
 import updater
 import presence
+import manage
 from common import APP, HOME, PACKS, SKINS, cfg
 
 SLUG_RE = P.SLUG_RE
@@ -139,12 +140,22 @@ def reporter(job):
     return lambda m, f=None: P.setjob(job, m, progress=f)
 
 
+CRASHES = {}        # game key -> {"ts", "code", "reasons"} of the last unexpected exit
+
+
 def do_launch(slug, vanilla=False, offline=False):
     key = gkey(slug, vanilla)
     job = "game:" + key
     try:
         if game_running(key):
+            P.setjob(job, "Minecraft is already running", done=True)
             return
+        try:
+            m0 = P.read_meta(slug)
+            P.setjob(job, "Getting ready…", kind="game", slug=slug, title=m0.get("name"), icon=m0.get("icon"))
+        except Exception:
+            pass
+        CRASHES.pop(key, None)
         c = cfg()
         if offline:
             name = (c.get("offline_name") or "").strip()
@@ -158,22 +169,33 @@ def do_launch(slug, vanilla=False, offline=False):
         mc = meta["mc"]
         loader = None if vanilla else meta["loader"]
         game_dir = HOME / "vanilla" / mc if vanilla else PACKS / slug / "minecraft"
+        opts = {k: meta.get(k) or c.get("game_" + k) for k in ("win_w", "win_h", "jvm_preset")}
+        fs = meta.get("fullscreen")                 # per instance: True / False, or not set = the global default
+        opts["fullscreen"] = fs if isinstance(fs, bool) else bool(c.get("game_fullscreen"))
+        opts["join"] = "" if vanilla else meta.get("join", "")
         proc = mclaunch.launch(mc, loader, meta["loader_ver"], game_dir, acct,
                                meta.get("java_path") or c.get("java_path"), P.play_ram_mb(meta),
-                               meta.get("play_jvm_args", ""), reporter(job), c.get("auto_java", True))
-        g = games[key] = {"proc": proc, "log": deque(maxlen=600), "n": 0, "t0": time.time()}
+                               meta.get("play_jvm_args", ""), reporter(job), c.get("auto_java", True), opts)
+        g = games[key] = {"proc": proc, "log": deque(maxlen=2000), "n": 0, "t0": time.time()}
         if not vanilla:
-            P.update_meta(slug, lambda m: m.update(last_played=int(time.time())))
+            P.update_meta(slug, lambda m: m.update(last_played=int(time.time()), launches=m.get("launches", 0) + 1))
 
         def pump():
-            for line in proc.stdout:
-                g["log"].append(line.rstrip()[:500])
-                g["n"] += 1
-                if not g.get("ready") and any(m in line for m in READY_MARKS):
-                    try:
-                        game_ready(g)
-                    except Exception:
+            try:
+                for line in proc.stdout:
+                    g["log"].append(line.rstrip()[:500])
+                    g["n"] += 1
+                    if not g.get("ready") and any(m in line for m in READY_MARKS):
+                        try:
+                            game_ready(g)
+                        except Exception:
+                            pass
+            except Exception:                       # keep draining so the game can never block on a full pipe
+                try:
+                    while proc.stdout.read(65536):
                         pass
+                except Exception:
+                    pass
             code = proc.wait()
             elapsed = int(time.time() - g["t0"])
             g["log"].append(f"[Minecraft exited with code {code}]")
@@ -183,14 +205,22 @@ def do_launch(slug, vanilla=False, offline=False):
                     P.update_meta(slug, lambda m: m.update(playtime_s=m.get("playtime_s", 0) + elapsed))
                 except Exception:
                     pass
-            if code != 0 and elapsed < 90:
-                P.setjob(job, f"Minecraft closed unexpectedly (code {code}). Open the log for details.",
-                         done=True, err=True)
+            if code != 0 and not g.get("stopped"):         # a real crash, not the player pressing Stop
+                try:
+                    why = manage.diagnose(list(g["log"]), game_dir, g["t0"])
+                except Exception:
+                    why = []
+                CRASHES[key] = {"ts": int(time.time()), "code": code, "reasons": why, "slug": slug, "vanilla": vanilla}
+                head = why[0]["title"] if why else f"Minecraft closed unexpectedly (code {code})"
+                P.setjob(job, head + " – open the instance to see why.", done=True, err=True)
+            else:                                          # don't leave "Minecraft is starting…" behind after a normal exit
+                mins = elapsed // 60
+                P.setjob(job, "Minecraft closed – played " + (f"{mins // 60} h {mins % 60} min" if mins >= 60 else f"{mins} min" if mins else "under a minute"), done=True)
         threading.Thread(target=pump, daemon=True).start()
         threading.Thread(target=watch_game_window, args=(proc, g), daemon=True).start()
         P.setjob(job, "Minecraft is starting…", done=True)
     except Exception as e:
-        P.setjob(job, f"Couldn't launch: {e}", done=True, err=True)
+        P.fail(job, "Couldn't launch", e)
 
 
 def do_official(slug, vanilla=False):
@@ -213,12 +243,13 @@ def do_official(slug, vanilla=False):
         mclaunch.open_launcher()
         P.setjob(job, f"Minecraft Launcher opened – press Play on “{name}”. If it was already open, restart it once.", done=True)
     except Exception as e:
-        P.setjob(job, f"Couldn't open the launcher: {e}", done=True, err=True)
+        P.fail(job, "Couldn't open the launcher", e)
 
 
 def stop_game(key):
     g = games.get(key)
     if g and g["proc"].poll() is None:
+        g["stopped"] = True
         g["proc"].terminate()
 
 
@@ -288,6 +319,9 @@ def packs_view():
     for p in out:
         p["playing"] = game_running(p["slug"])
         p["playing_vanilla"] = game_running(p["slug"] + ":vanilla")
+        cr = CRASHES.get(p["slug"]) or CRASHES.get(p["slug"] + ":vanilla")
+        if cr:
+            p["crash"] = cr
     return out
 
 
@@ -315,6 +349,36 @@ def create_shortcut(slug):
     return r.stdout.strip()
 
 
+_scan = {"running": False, "last": 0}
+
+
+def start_update_scan(force=False):
+    """Checks every modded instance for mod updates on Modrinth, one after the other, in the background.
+    Results land in pack.json (updates_n) so Library and Home can show a badge."""
+    if _scan["running"] or (not force and time.time() - _scan["last"] < 6 * 3600):
+        return
+
+    def run():
+        _scan["running"] = True
+        try:
+            for p in P.list_packs():
+                if p.get("loader") == "vanilla" or not p.get("mods"):
+                    continue
+                try:
+                    P.check_updates(p["slug"], cached=not force)
+                except Exception:
+                    pass
+                time.sleep(0.5)
+        finally:
+            _scan.update(running=False, last=time.time())
+    threading.Thread(target=run, daemon=True).start()
+
+
+def all_updates():
+    return {"running": _scan["running"], "last": int(_scan["last"]),
+            "packs": {p["slug"]: p.get("updates_n", 0) for p in P.list_packs() if p.get("updates_n")}}
+
+
 def spawn(fn, *a):
     """Run a job in its own thread; a user cancel unwinds it cleanly."""
     def run():
@@ -325,18 +389,24 @@ def spawn(fn, *a):
     threading.Thread(target=run, daemon=True).start()
 
 
+_slow = {"ts": 0}
+
+
+def _slow_state():
+    """Things that barely change (total RAM, LAN address): refreshed once a minute instead of every poll."""
+    if time.time() - _slow["ts"] > 60:
+        _slow.update(ts=time.time(), ram_total=round(P.total_ram_gb(), 1), ram_rec=P.recommended_server_ram(),
+                     lan_ip=P.lan_ip())
+    return {k: _slow[k] for k in ("ram_total", "ram_rec", "lan_ip")}
+
+
 def state():
-    now = time.time()
-    for k in [k for k, v in P.jobs.items() if v["done"] and now - v["ts"] > 900]:
-        del P.jobs[k]
     c = cfg()
-    return {"packs": packs_view(), "jobs": [dict(v, key=k, age=round(now - v["ts"], 1), active=k in P.CTL,
-                                                 paused=bool(P.CTL.get(k, {}).get("paused"))) for k, v in P.jobs.items()],
-            "ram_total": round(P.total_ram_gb(), 1), "ram_rec": P.recommended_server_ram(),
+    return {"packs": packs_view(), "jobs": P.job_list(), **_slow_state(),
             "java_warn": not c.get("auto_java", True) and not c.get("java_path") and mclaunch.java_major() == 0,
-            "settings": P.get_settings(), "lan_ip": P.lan_ip(), "data_dir": str(HOME),
+            "settings": P.get_settings(), "data_dir": str(HOME),
             "accounts": auth.public_accounts(), "login": dict(auth.login), "version": common.VERSION,
-            "presence": presence.presence.status()}
+            "presence": presence.presence.status(), "platform": sys.platform}
 
 
 OPEN_HOSTS = ("microsoft.com", "aka.ms", "portal.azure.com", "console.curseforge.com", "adoptium.net",
@@ -384,11 +454,37 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/state":
                 return self.reply(state())
             if u.path == "/api/search":
-                return self.reply(P.search(q["src"], q.get("q", ""), q.get("offset", 0), q.get("sort", "popular"), q.get("mc", "")))
+                return self.reply(P.search(q["src"], q.get("q", ""), q.get("offset", 0), q.get("sort", "popular"), q.get("mc", ""),
+                                           q.get("cat", ""), q.get("loader", "")))
             if u.path == "/api/modsearch":
                 if q.get("src") == "curseforge":
-                    return self.reply(P.cf_search_mods(q.get("q", ""), q["slug"], int(q.get("offset", 0))))
-                return self.reply(P.search_mods(q.get("q", ""), q["slug"], q.get("offset", 0)))
+                    return self.reply(P.cf_search_mods(q.get("q", ""), q["slug"], int(q.get("offset", 0)), q.get("sort", "")))
+                return self.reply(P.search_mods(q.get("q", ""), q["slug"], q.get("offset", 0), q.get("sort", ""),
+                                                q.get("cat", ""), q.get("env", ""), q.get("type", "mod")))
+            if u.path == "/api/versions":
+                return self.reply(P.project_versions(q["src"], q["id"]))
+            if u.path == "/api/health":
+                return self.reply(manage.health(q["slug"], q.get("side", "client")))
+            if u.path == "/api/modicon":
+                data = manage.mod_icon(q["slug"], q.get("side", "client"), q["file"])
+                return self.reply(data, ctype="image/png", cache=True) if data else self.reply({"error": "none"}, 404)
+            if u.path == "/api/configs":
+                return self.reply(manage.list_configs(q["slug"]))
+            if u.path == "/api/config":
+                return self.reply(manage.read_config(q["slug"], q["path"]))
+            if u.path == "/api/worlds":
+                return self.reply(manage.list_worlds(q["slug"]))
+            if u.path == "/api/worldicon":
+                data = manage.world_icon(q["slug"], q["world"])
+                return self.reply(data, ctype="image/png", cache=True) if data else self.reply({"error": "none"}, 404)
+            if u.path == "/api/snapshots":
+                return self.reply(manage.list_snapshots(q["slug"]))
+            if u.path == "/api/trash":
+                return self.reply(manage.trash_list())
+            if u.path == "/api/storage":
+                return self.reply(manage.storage(q.get("force") == "1"))
+            if u.path == "/api/updates/all":
+                return self.reply(all_updates())
             if u.path == "/api/mcversions":
                 return self.reply(mclaunch.list_versions(q.get("snap") == "1"))
             if u.path == "/api/loaders":
@@ -407,11 +503,11 @@ class H(BaseHTTPRequestHandler):
                     return self.reply({"n": n, "same": True})
                 return self.reply({"n": n, "lines": list(g["log"]) if g else []})
             if u.path == "/api/mods/updates":
-                return self.reply(P.check_updates(q["slug"]))
+                return self.reply(P.check_updates(q["slug"], q.get("cached") == "1"))
             if u.path == "/api/backups":
                 return self.reply(P.list_backups(q["slug"]))
             if u.path == "/api/mods":
-                return self.reply(P.list_mods(q["slug"], q["side"]))
+                return self.reply(manage.mod_list(q["slug"], q["side"]))
             if u.path == "/api/props":
                 return self.reply(P.read_props(q["slug"]))
             if u.path == "/api/javas":
@@ -463,7 +559,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/skinfile":
                 return self.reply(auth.lib_get(q["id"]), ctype="image/png")
         except Exception as e:
-            return self.reply({"error": str(e)}, 500)
+            return self.reply({"error": common.friendly(e)}, 500)
         self.reply({"error": "not found"}, 404)
 
     def do_POST(self):
@@ -529,25 +625,73 @@ class H(BaseHTTPRequestHandler):
         bg = spawn
         try:
             if p == "/api/install":
-                bg(P.do_install, b["src"], str(b["id"]), b.get("icon"))
+                bg(P.do_install, b["src"], str(b["id"]), b.get("icon"), b.get("version") or None)
             elif p == "/api/instance/create":
                 out = {"ok": True, "slug": P.create_instance(b["name"], b["mc"], b["loader"], b.get("loader_ver"))}
             elif p == "/api/mod/install":
-                bg(P.do_install_mod, slug, b["id"])
+                bg(P.do_install_mod, slug, str(b["id"]), b.get("version") or None, b.get("title"), b.get("icon"))
             elif p == "/api/mod/toserver":
                 P.copy_mod_to_server(slug, b["name"])
             elif p == "/api/mod/toggle":
                 P.toggle_mod(slug, b["side"], b["name"])
             elif p == "/api/mod/delete":
-                P.mod_file(slug, b["side"], b["name"]).unlink()
-                if b["side"] == "client":
-                    P.forget_file(slug, b["name"].removesuffix(".disabled"))
+                out = {"ok": True, "trash": manage.delete_mod(slug, b["side"], b["name"])}
+            elif p == "/api/mods/bulk":
+                out = {"ok": True, "trash": [], "done": 0}
+                for name in b.get("files", [])[:2000]:
+                    f = P.mod_file(slug, b["side"], name)
+                    if b["action"] == "delete":
+                        out["trash"].append(manage.delete_mod(slug, b["side"], name))
+                    elif (b["action"] == "disable") == name.endswith(".jar"):
+                        P.toggle_mod(slug, b["side"], name)
+                    else:
+                        continue
+                    out["done"] += 1
+            elif p == "/api/health/fix":
+                act = b.get("action")
+                if act == "install":
+                    bg(manage.do_fix_missing, slug, re.sub(r"[^\w.-]", "", str(b["id"]))[:64])
+                elif act == "disable":
+                    if str(b["file"]).endswith(".jar"):
+                        P.toggle_mod(slug, b.get("side", "client"), b["file"])
+                elif act == "enable":
+                    if str(b["file"]).endswith(".disabled"):
+                        P.toggle_mod(slug, b.get("side", "client"), b["file"])
+                else:
+                    raise ValueError("Unknown fix.")
+            elif p == "/api/config/save":
+                manage.write_config(slug, b["path"], b["text"])
+            elif p == "/api/world/backup":
+                bg(manage.do_backup_world, slug, b["world"])
+            elif p == "/api/world/delete":
+                if game_running(slug):
+                    raise ValueError("Close Minecraft before deleting a world.")
+                out = {"ok": True, "trash": manage.delete_world(slug, b["world"])}
+            elif p == "/api/snapshot/create":
+                bg(manage.do_snapshot, slug, str(b.get("label", ""))[:80], bool(b.get("mods_only")))
+            elif p == "/api/snapshot/restore":
+                bg(manage.do_restore_snapshot, slug, b["name"])
+            elif p == "/api/snapshot/delete":
+                manage.delete_snapshot(slug, b["name"])
+            elif p == "/api/trash/restore":
+                out = {"ok": True, **manage.trash_restore(str(b["id"]))}
+            elif p == "/api/trash/purge":
+                out = {"ok": True, "n": manage.trash_purge(0, str(b["id"]) if b.get("id") else None)}
+            elif p == "/api/export":
+                bg(manage.do_export, slug, bool(b.get("worlds")))
+            elif p == "/api/storage/clean":
+                out = {"ok": True, "freed": manage.clean_up()}
+            elif p == "/api/crash/clear":
+                CRASHES.pop(gkey(slug, bool(b.get("vanilla"))), None)
+            elif p == "/api/updates/check":
+                start_update_scan(force=True)
             elif p == "/api/game/launch":
                 bg(do_launch, slug, bool(b.get("vanilla")), bool(b.get("offline")))
             elif p == "/api/instance/duplicate":
                 out = {"ok": True, "slug": P.duplicate_instance(slug)}
             elif p == "/api/mods/update":
-                bg(P.do_update_mods, slug)
+                only = [str(x) for x in b.get("only") or []] or None
+                bg(P.do_update_mods, slug, only, b.get("backup"))
             elif p == "/api/backup/create":
                 bg(P.do_backup, slug)
             elif p == "/api/backup/delete":
@@ -567,8 +711,7 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("bad action")
                 P.job_control(str(b["key"]), b["action"])
             elif p == "/api/jobs/clear":
-                for k in [k for k, v in P.jobs.items() if v["done"]]:
-                    del P.jobs[k]
+                P.clear_jobs()
             elif p == "/api/server/eula":
                 P.accept_eula(slug)
             elif p == "/api/launchers/import":
@@ -638,6 +781,12 @@ class H(BaseHTTPRequestHandler):
                     P.open_folder(str(HOME))
                 elif what == "skins":
                     P.open_folder(str(SKINS))
+                elif what == "exports":
+                    P.open_folder(str(manage.export_dir()))
+                elif what == "trash":
+                    P.open_folder(str(manage.TRASH))
+                elif what == "world" and slug:
+                    P.open_folder(str(manage.world_dir(slug, b["world"])))
                 elif what in P.OPEN_OK and slug:
                     P.open_folder(str(PACKS / slug / what))
                 else:
@@ -653,14 +802,14 @@ class H(BaseHTTPRequestHandler):
                     return self.reply({"error": "Stop the server first"}, 400)
                 if game_running(slug) or game_running(slug + ":vanilla"):
                     return self.reply({"error": "Close Minecraft first"}, 400)
-                shutil.rmtree(PACKS / slug, ignore_errors=True)
+                out = {"ok": True, "trash": manage.delete_instance(slug)}     # recoverable for 7 days
             elif p == "/api/cache/clear":
                 shutil.rmtree(P.CACHE, ignore_errors=True)
             else:
                 return self.reply({"error": "not found"}, 404)
             self.reply(out)
         except Exception as e:
-            self.reply({"error": str(e)}, 500)
+            self.reply({"error": common.friendly(e)}, 500)
 
 
 # ------------------------------------------------------------------ window
@@ -703,12 +852,33 @@ def find_chromium():
     return next((str(c) for c in cands if c.exists()), None)
 
 
+def on_closing():
+    """Closing Hearth mid-download would leave a half-installed pack: ask first (Windows dialog)."""
+    try:
+        busy = [j for j in P.job_list() if not j["done"] and j["active"]]
+        if not busy or not cfg().get("confirm_close", True) or sys.platform != "win32":
+            return True
+        import ctypes
+        n = len(busy)
+        r = ctypes.windll.user32.MessageBoxW(
+            0, f"{n} download{'s are' if n > 1 else ' is'} still running. If you close Hearth now, "
+               f"{'they' if n > 1 else 'it'} will stop and unfinished installs are removed.\n\nClose Hearth anyway?",
+            APP, 0x00040034)                                  # Yes/No, warning icon, topmost
+        return r == 6
+    except Exception:
+        return True
+
+
 def run_window(url):
     try:                                   # best: native OS webview (lowest RAM)
         import webview
         os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
-        WINDOW["w"] = webview.create_window(APP, url, width=1280, height=820, min_size=(900, 600),
-                                            background_color="#0d0f14")
+        WINDOW["w"] = webview.create_window(APP, url, width=1280, height=820, min_size=(960, 620),
+                                            background_color="#0b0d12")
+        try:
+            WINDOW["w"].events.closing += on_closing
+        except Exception:
+            pass
         webview.start(icon=str(asset("icon.ico" if sys.platform == "win32" else "icon.png")))
         return
     except Exception:
@@ -756,6 +926,11 @@ def _main():
         except IndexError:
             pass
     print(f"{APP} running at {url}")
+    threading.Thread(target=manage.startup_housekeeping, daemon=True).start()
+    if cfg().get("mod_update_check", True):
+        t = threading.Timer(20, start_update_scan)       # after the UI is up, quietly
+        t.daemon = True
+        t.start()
     presence.presence.start(presence_activity)        # idle unless "Discord activity" is switched on
     run_window(url)
     presence.presence.stop()

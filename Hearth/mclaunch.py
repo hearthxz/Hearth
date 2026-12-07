@@ -3,7 +3,7 @@ import hashlib, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile,
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import SHARED, JAVAS, VERSION, http, download, safe_path, bind_job
+from common import SHARED, JAVAS, VERSION, http, download, safe_path, bind_job, write_json
 
 OS = {"win32": "windows", "darwin": "osx"}.get(sys.platform, "linux")
 ARM = platform.machine().lower() in ("arm64", "aarch64")
@@ -121,13 +121,16 @@ def list_versions(snapshots=False):
 def vanilla_json(mc):
     f = SHARED / "versions" / mc / f"{mc}.json"
     if f.exists():
-        return json.loads(f.read_text())
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:                      # a damaged cache file: fetch it again
+            pass
     entry = next((v for v in manifest()["versions"] if v["id"] == mc), None)
     if not entry:
         raise RuntimeError(f"Minecraft {mc} isn't in Mojang's version list")
     j = http(entry["url"])
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(j))
+    write_json(f, j, None)
     return j
 
 
@@ -238,8 +241,8 @@ def forge_profile(mc, loader, lver, java, report):
         lp = SHARED / "launcher_profiles.json"
         if not lp.exists():
             lp.write_text('{"profiles":{},"version":3}')
-        r = subprocess.run([java, "-jar", str(inst), "--installClient", str(SHARED)], cwd=SHARED,
-                           capture_output=True, text=True, creationflags=NOWIN)
+        r = subprocess.run([java, "-jar", str(inst), "--installClient", str(SHARED)], cwd=SHARED, capture_output=True,
+                           encoding="utf-8", errors="replace", creationflags=NOWIN)
         if r.returncode != 0:
             raise RuntimeError("Loader installer failed:\n" + (r.stdout + r.stderr)[-700:])
         d = find()
@@ -252,12 +255,15 @@ def fabric_profile(loader, mc, lver):
     """Fabric / Quilt version json (cached)."""
     cache = SHARED / "profiles" / f"{loader}-{lver}-{mc}.json"
     if cache.exists():
-        return json.loads(cache.read_text())
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
     url = (f"https://meta.fabricmc.net/v2/versions/loader/{mc}/{lver}/profile/json" if loader == "fabric"
            else f"https://meta.quiltmc.org/v3/versions/loader/{mc}/{lver}/profile/json")
     child = http(url)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(child))
+    write_json(cache, child, None)
     return child
 
 
@@ -373,8 +379,44 @@ def expand(args, vars_):
 
 
 # ----------------------------------------------------------------- launch
-def launch(mc, loader, lver, game_dir, acct, java_pref, ram_mb, extra_jvm, report, auto_java=True):
+JVM_PRESETS = {
+    # tuned G1 settings (well-known community flags), safe on Java 8-25
+    "performance": ["-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=50",
+                    "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40", "-XX:G1HeapRegionSize=8M",
+                    "-XX:G1ReservePercent=20", "-XX:InitiatingHeapOccupancyPercent=15", "-XX:+DisableExplicitGC",
+                    "-XX:+AlwaysPreTouch"],
+    # gives unused memory back to Windows: good on 8 GB PCs running other things
+    "lowmem": ["-XX:+DisableExplicitGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30",
+               "-XX:G1PeriodicGCInterval=30000"],
+    "default": [],
+}
+
+
+def game_opts_args(opts, mc):
+    """Window size, fullscreen and 'join this server on start' for the game command line."""
+    a = []
+    if opts.get("fullscreen"):
+        a.append("--fullscreen")
+    elif opts.get("win_w") and opts.get("win_h"):
+        a += ["--width", str(int(opts["win_w"])), "--height", str(int(opts["win_h"]))]
+    join = (opts.get("join") or "").strip()
+    if join:
+        host, _, port = join.rpartition(":") if join.count(":") == 1 else (join, "", "")
+        host = host or join
+        try:
+            modern = not re.match(r"1\.(\d+)", mc) or int(re.match(r"1\.(\d+)", mc).group(1)) >= 20
+        except Exception:
+            modern = True
+        if modern:
+            a += ["--quickPlayMultiplayer", join]
+        else:
+            a += ["--server", host] + (["--port", port] if port else [])
+    return a
+
+
+def launch(mc, loader, lver, game_dir, acct, java_pref, ram_mb, extra_jvm, report, auto_java=True, opts=None):
     """Install whatever is missing, then start the game. Returns the Popen."""
+    opts = opts or {}
     java = ensure_java(required_java(mc), java_pref, report, auto_java)
     report(f"Preparing Minecraft {mc}…")
     base = vanilla_json(mc)
@@ -413,12 +455,15 @@ def launch(mc, loader, lver, game_dir, acct, java_pref, ram_mb, extra_jvm, repor
         jvm_raw = jvm_raw + ["-cp", "${classpath}"]
     jvm, game = expand(jvm_raw, v), expand(game_raw, v)
     mem = [f"-Xms{min(1024, ram_mb)}M", f"-Xmx{ram_mb}M", "-XX:+UseG1GC"]
+    preset = list(JVM_PRESETS.get(opts.get("jvm_preset") or "default", []))
+    if java_major(java) < 12:                         # periodic GC needs Java 12+
+        preset = [x for x in preset if "G1PeriodicGCInterval" not in x]
     if OS == "osx" and "-XstartOnFirstThread" not in jvm:
         jvm.insert(0, "-XstartOnFirstThread")
-    cmd = [java] + mem + shlex.split(extra_jvm or "") + jvm + [spec["mainClass"]] + game
+    cmd = [java] + mem + preset + shlex.split(extra_jvm or "") + jvm + [spec["mainClass"]] + game + game_opts_args(opts, mc)
     report("Starting Minecraft…")
     return subprocess.Popen(cmd, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, bufsize=1, creationflags=NOWIN)
+                            encoding="utf-8", errors="replace", bufsize=1, creationflags=NOWIN)
 
 
 # ------------------------------------------------ the official Minecraft Launcher
@@ -469,8 +514,8 @@ def official_version(mc, loader, lver, java, report):
         lp = root / "launcher_profiles.json"
         if not lp.exists():
             lp.write_text('{"profiles":{},"version":3}')
-        r = subprocess.run([java, "-jar", str(inst), "--installClient", str(root)], cwd=root,
-                           capture_output=True, text=True, creationflags=NOWIN)
+        r = subprocess.run([java, "-jar", str(inst), "--installClient", str(root)], cwd=root, capture_output=True,
+                           encoding="utf-8", errors="replace", creationflags=NOWIN)
         if r.returncode != 0:
             raise RuntimeError("Loader installer failed:\n" + (r.stdout + r.stderr)[-700:])
         vid = find()

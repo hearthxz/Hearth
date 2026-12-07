@@ -6,7 +6,7 @@ Client ID (Settings > Account). See README for the 5-minute setup and the approv
 import base64, json, os, re, threading, time, urllib.parse
 from pathlib import Path
 
-from common import ACCTS, SKINS, HOME, HttpError, http, cfg
+from common import ACCTS, SKINS, HOME, HttpError, http, cfg, write_json
 
 MS = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
 SCOPE = "XboxLive.signin offline_access"
@@ -34,7 +34,7 @@ def _load():
 
 def _save(d):
     HOME.mkdir(parents=True, exist_ok=True)
-    ACCTS.write_text(json.dumps(d, indent=1))
+    write_json(ACCTS, d, 1)
     try:
         os.chmod(ACCTS, 0o600)                 # refresh tokens: owner-only where supported
     except OSError:

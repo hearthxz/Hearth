@@ -3,7 +3,7 @@ import hashlib, json, os, re, shutil, ssl, sys, threading, time, urllib.error, u
 from pathlib import Path
 
 APP = "Hearth"
-VERSION = "2.4.0"
+VERSION = "3.0.0"
 HOME = Path.home() / ".hearth"
 PACKS, CACHE, SHARED = HOME / "packs", HOME / "cache", HOME / "shared"
 JAVAS, SKINS = HOME / "java", HOME / "skins"
@@ -168,13 +168,94 @@ def safe_path(root, rel):
     return out
 
 
+_cfg_cache = [None, None]          # (mtime_ns, dict): config.json is read on every poll, parse it only when it changes
+_cfg_lock = threading.RLock()
+cfg_edit = _cfg_lock          # hold around cfg() ... save_cfg() so two quick saves can't overwrite each other
+
+
 def cfg():
     try:
-        return json.loads(CFG.read_text())
+        st = CFG.stat().st_mtime_ns
+    except OSError:
+        return {}
+    if _cfg_cache[0] == st and _cfg_cache[1] is not None:
+        return json.loads(json.dumps(_cfg_cache[1]))     # callers may mutate: hand out a copy
+    try:
+        c = json.loads(CFG.read_text(encoding="utf-8"))
     except Exception:
         return {}
+    _cfg_cache[0], _cfg_cache[1] = st, c
+    return json.loads(json.dumps(c))
 
 
 def save_cfg(c):
+    """Atomic write (temp file + replace) so a crash can never leave a half-written config.json."""
     HOME.mkdir(parents=True, exist_ok=True)
-    CFG.write_text(json.dumps(c, indent=1))
+    with _cfg_lock:
+        tmp = CFG.with_name(CFG.name + ".tmp")
+        tmp.write_text(json.dumps(c, indent=1), encoding="utf-8")
+        os.replace(tmp, CFG)
+        _cfg_cache[0] = None
+
+
+def write_json(path, data, indent=2):
+    """Atomic JSON write used for pack.json and other user data."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=indent), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+class TTLCache(dict):
+    """dict with a time limit and a size cap, so long sessions don't keep every search result forever."""
+
+    def __init__(self, ttl, cap=200):
+        super().__init__()
+        self.ttl, self.cap = ttl, cap
+
+    def get_fresh(self, key):
+        hit = dict.get(self, key)
+        if hit and time.time() - hit[0] < self.ttl:
+            return hit[1]
+        return None
+
+    def put(self, key, val):
+        now = time.time()
+        if len(self) >= self.cap:
+            for k in [k for k, v in list(self.items()) if now - v[0] >= self.ttl]:
+                self.pop(k, None)
+            while len(self) >= self.cap:
+                self.pop(next(iter(self)), None)
+        self[key] = (now, val)
+        return val
+
+
+def friendly(e):
+    """Turn an exception into a sentence a player can act on."""
+    import socket
+    if isinstance(e, HttpError):
+        if e.code == 404:
+            return "It wasn't found on the server (HTTP 404). It may have been removed."
+        if e.code == 429:
+            return "The server is busy (too many requests). Wait a minute and try again."
+        if e.code >= 500:
+            return f"The download server had a problem (HTTP {e.code}). Try again in a few minutes."
+        return str(e)
+    if isinstance(e, PermissionError) or getattr(e, "winerror", None) in (5, 32, 33):
+        return "A file is in use or locked. Close Minecraft (or the server) and try again."
+    if isinstance(e, urllib.error.URLError):
+        r = getattr(e, "reason", None)
+        if isinstance(r, ssl.SSLError):
+            return "A secure connection couldn't be made (SSL). An antivirus or proxy may be blocking it."
+        if isinstance(r, (socket.gaierror, ConnectionRefusedError, OSError)):
+            return "Can't reach the internet right now. Check your connection and try again."
+        return f"Network problem: {r}"
+    if isinstance(e, (TimeoutError, socket.timeout)):
+        return "The connection timed out. Check your internet and try again."
+    if isinstance(e, OSError) and getattr(e, "errno", None) == 28:
+        return "Your disk is full. Free some space and try again."
+    if isinstance(e, FileNotFoundError):
+        return f"A file is missing: {Path(e.filename).name if e.filename else e}"
+    if isinstance(e, KeyError):
+        return f"Unexpected data from the server (missing '{e.args[0] if e.args else ''}')."
+    return str(e) or e.__class__.__name__

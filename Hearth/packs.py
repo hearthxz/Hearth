@@ -7,8 +7,8 @@ from pathlib import Path
 
 from common import (APP, HOME, PACKS, CACHE, CFG, SHARED, UA, SSL_CTX, http, HttpError, download, sha1_of,
                     safe_path, cfg, save_cfg, CTL, Cancelled, ctl_start, ctl_end, bound_key, checkpoint, bind_job,
-                    register_cleanup)
-import mclaunch, sysmon, presence
+                    register_cleanup, friendly, write_json, TTLCache)
+import common, mclaunch, sysmon, presence
 from mclaunch import java_major, ensure_java, _jv
 
 SKIP_ON_SERVER = {"resourcepacks", "shaderpacks", "options.txt", "optionsof.txt",
@@ -56,10 +56,11 @@ def song_path(sid):
 
 def delete_song(sid):
     song_path(sid)[0].unlink()
-    c = cfg()
-    if (c.get("audio") or {}).get("song") == sid:
-        c["audio"]["song"] = "ambient"
-        save_cfg(c)
+    with common.cfg_edit:
+        c = cfg()
+        if (c.get("audio") or {}).get("song") == sid:
+            c["audio"]["song"] = "ambient"
+            save_cfg(c)
 
 
 def save_bg(data):
@@ -123,7 +124,16 @@ def cf(path, data=None):
         raise
 
 
+_ram = []
+
+
 def total_ram_gb():
+    if not _ram:
+        _ram.append(_total_ram_gb())
+    return _ram[0]
+
+
+def _total_ram_gb():
     try:
         if sys.platform == "win32":
             import ctypes
@@ -174,26 +184,83 @@ def find_javas():
 
 
 def needed_java(mc):
-    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", mc)
-    if not m:
-        return 17
-    minor, patch = int(m.group(2)), int(m.group(3) or 0)
-    if minor > 20 or (minor == 20 and patch >= 5):
-        return 21
-    return 17 if minor >= 17 else 8
+    """Java major a Minecraft version needs - read from Mojang's own version file (the old hard-coded
+    table thought Minecraft 26.x needed Java 8)."""
+    return mclaunch.required_java(mc)
 
 
 # -------------------------------------------------------------------- jobs
 jobs = {}
+jobs_lock = threading.Lock()
+JOB_KEEP = 40                       # finished jobs kept for the Downloads page
 
 
-def setjob(key, msg, done=False, err=False, progress=None):
+def setjob(key, msg, done=False, err=False, progress=None, nbytes=None, **meta):
+    """Create / update a job. meta (title, icon, slug, kind, retry) sticks to the job for the Downloads page.
+    Progress samples give a smoothed speed and time-left estimate."""
     if not done:
         ctl_start(key)
         checkpoint(key)
-    jobs[key] = {"msg": msg, "done": done, "err": err, "ts": time.time(), "progress": progress}
+    now = time.time()
+    with jobs_lock:
+        old = jobs.get(key)
+        fresh = not old or (old["done"] and not done)
+        j = {"meta": dict(old["meta"]) if old and not fresh else {}, "started": now if fresh else old["started"],
+             "rate": None if fresh else old.get("rate"), "s": None if fresh else old.get("s"),
+             "bytes": None if fresh else old.get("bytes")}
+        if old and fresh:                                       # a re-run keeps its title / icon
+            j["meta"] = {k: v for k, v in old["meta"].items() if k in ("title", "icon", "slug", "kind")}
+        j["meta"].update({k: v for k, v in meta.items() if v is not None})
+        if nbytes is not None:
+            j["bytes"] = nbytes
+        eta = speed = None
+        if progress is not None and not done:
+            s = j["s"]
+            if s and progress > s[0] and now - s[1] >= 0.5:
+                r = (progress - s[0]) / (now - s[1])
+                j["rate"] = r if j["rate"] is None else j["rate"] * 0.7 + r * 0.3
+                if nbytes is not None and s[2] is not None and nbytes >= s[2]:
+                    j["bps"] = (nbytes - s[2]) / (now - s[1]) if j.get("bps") is None else \
+                        j["bps"] * 0.7 + (nbytes - s[2]) / (now - s[1]) * 0.3
+                j["s"] = (progress, now, nbytes)
+            elif not s or progress < s[0]:
+                j["s"] = (progress, now, nbytes)
+            if j["rate"]:
+                eta = max(0, (1 - progress) / j["rate"])
+            speed = j.get("bps")
+        if old and not fresh and "bps" in old and "bps" not in j:
+            j["bps"] = old["bps"]
+        j.update(msg=msg, done=done, err=err, ts=now, progress=progress, eta=eta, speed=speed)
+        jobs[key] = j
+        if done:
+            fin = sorted((v["ts"], k) for k, v in jobs.items() if v["done"])
+            for _, k in fin[:-JOB_KEEP]:
+                jobs.pop(k, None)
     if done:
         ctl_end(key)
+
+
+def job_list():
+    now = time.time()
+    with jobs_lock:
+        items = list(jobs.items())
+    out = []
+    for k, v in items:
+        out.append({"key": k, "msg": v["msg"], "done": v["done"], "err": v["err"], "progress": v["progress"],
+                    "eta": v.get("eta"), "speed": v.get("speed"), "bytes": v.get("bytes"),
+                    "age": round(now - v["ts"], 1), "took": round(v["ts"] - v["started"], 1),
+                    "active": k in CTL, "paused": bool(CTL.get(k, {}).get("paused")), **v["meta"]})
+    return out
+
+
+def clear_jobs():
+    with jobs_lock:
+        for k in [k for k, v in jobs.items() if v["done"]]:
+            del jobs[k]
+
+
+def fail(job, prefix, e):
+    setjob(job, f"{prefix}: {friendly(e)}", done=True, err=True)
 
 
 _locks, _locks_guard = {}, threading.Lock()
@@ -250,8 +317,10 @@ def fetch_all(job, items):
     def one(it):
         try:
             get_file(*it)
+        except Cancelled:
+            raise
         except Exception as e:
-            fails.append(f"{it[1].name}: {e}")
+            fails.append(f"{it[1].name}: {friendly(e)}")
         count[0] += 1
         setjob(job, f"Downloading mods {count[0]}/{len(items)}", progress=count[0] / max(1, len(items)))
 
@@ -270,39 +339,63 @@ def extract(z, prefix, dest):
 
 
 # ----------------------------------------------------------------- search
-_cache = {}
+_cache = TTLCache(90, 120)
 
 
-SORTS = {"popular": ("downloads", 2), "relevance": ("relevance", 1), "updated": ("updated", 3), "newest": ("newest", 11)}
+SORTS = {"popular": ("downloads", 2), "relevance": ("relevance", 1), "updated": ("updated", 3), "newest": ("newest", 11),
+         "follows": ("follows", 2)}
 PAGE = 30
+CATS_RE = re.compile(r"^[a-z0-9-]{0,30}$")
+CF_LOADER = {"forge": 1, "fabric": 4, "quilt": 5, "neoforge": 6}
 
 
-def search(src, q, offset=0, sort="popular", mc=""):
+def _mr_hit(h):
+    return {"id": h["project_id"], "slug": h.get("slug"), "name": h["title"], "desc": h["description"],
+            "icon": h.get("icon_url"), "downloads": h["downloads"], "follows": h.get("follows", 0),
+            "author": h.get("author", ""), "updated": (h.get("date_modified") or "")[:10],
+            "cats": [c for c in (h.get("display_categories") or h.get("categories") or [])][:6],
+            "banner": h.get("featured_gallery") or ((h.get("gallery") or [None])[0]),
+            "server": h.get("server_side"), "client": h.get("client_side"), "color": h.get("color")}
+
+
+def _cf_hit(m, prefix=""):
+    cats = [c.get("name", "") for c in (m.get("categories") or [])][:5]
+    shots = m.get("screenshots") or []
+    return {"id": prefix + str(m["id"]), "slug": m.get("slug"), "name": m["name"], "desc": m.get("summary", ""),
+            "icon": (m.get("logo") or {}).get("thumbnailUrl"), "downloads": int(m.get("downloadCount", 0)),
+            "follows": int(m.get("thumbsUpCount", 0)), "author": ", ".join(a["name"] for a in (m.get("authors") or [])[:2]),
+            "updated": (m.get("dateModified") or "")[:10], "cats": cats,
+            "banner": shots[0].get("thumbnailUrl") if shots else None, "server": None, "client": None,
+            "blocked": m.get("allowModDistribution") is False}
+
+
+def search(src, q, offset=0, sort="popular", mc="", cat="", loader=""):
     offset = max(0, min(int(offset or 0), 9000))
     sort = sort if sort in SORTS else "popular"
     mc = mc if re.fullmatch(r"[\w.\-]{0,20}", mc or "") else ""
-    key = (src, q, offset, sort, mc)
-    if key in _cache and time.time() - _cache[key][0] < 60:
-        return _cache[key][1]
+    cat = cat if CATS_RE.match(cat or "") else ""
+    loader = loader if loader in CF_LOADER else ""
+    key = ("packs", src, q, offset, sort, mc, cat, loader)
+    hit = _cache.get_fresh(key)
+    if hit is not None:
+        return hit
     if src == "modrinth":
-        facets = [["project_type:modpack"]] + ([[f"versions:{mc}"]] if mc else [])
+        facets = [["project_type:modpack"]] + ([[f"versions:{mc}"]] if mc else []) + \
+                 ([[f"categories:{cat}"]] if cat else []) + ([[f"categories:{loader}"]] if loader else [])
         index = "relevance" if (q and sort == "popular") else SORTS[sort][0]
         r = http("https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(
             {"query": q, "facets": json.dumps(facets), "limit": PAGE, "offset": offset, "index": index}))
-        res = {"total": r["total_hits"], "hits": [
-            {"id": h["project_id"], "name": h["title"], "desc": h["description"],
-             "icon": h.get("icon_url"), "downloads": h["downloads"]} for h in r["hits"]]}
+        res = {"total": r["total_hits"], "hits": [_mr_hit(h) for h in r["hits"]]}
     else:
         params = {"gameId": 432, "classId": 4471, "searchFilter": q, "sortField": 1 if (q and sort == "popular") else SORTS[sort][1],
                   "sortOrder": "desc", "pageSize": PAGE, "index": offset}
         if mc:
             params["gameVersion"] = mc
+        if loader:
+            params["modLoaderType"] = CF_LOADER[loader]
         r = cf("/v1/mods/search?" + urllib.parse.urlencode(params))
-        res = {"total": r.get("pagination", {}).get("totalCount", len(r["data"])), "hits": [
-            {"id": str(m["id"]), "name": m["name"], "desc": m["summary"],
-             "icon": (m.get("logo") or {}).get("thumbnailUrl"), "downloads": m["downloadCount"]} for m in r["data"]]}
-    _cache[key] = (time.time(), res)
-    return res
+        res = {"total": r.get("pagination", {}).get("totalCount", len(r["data"])), "hits": [_cf_hit(m) for m in r["data"]]}
+    return _cache.put(key, res)
 
 
 # ---------------------------------------------------------------- install
@@ -310,13 +403,22 @@ def finish_pack(d, meta):
     (d / "minecraft" / "mods").mkdir(parents=True, exist_ok=True)
     if (d / "overrides").exists():
         shutil.copytree(d / "overrides", d / "minecraft", dirs_exist_ok=True)
-    (d / "pack.json").write_text(json.dumps(meta, indent=2))
+    meta.setdefault("installed", int(time.time()))
+    write_json(d / "pack.json", meta)
+    (d / ".installing").unlink(missing_ok=True)
+
+
+def mark_installing(d):
+    """Marks a folder as a half-finished install; Hearth removes such folders on its next start."""
+    d.mkdir(parents=True, exist_ok=True)
+    (d / ".installing").touch()
 
 
 def install_mrpack(z, slug, title, version, job):
     """Install a Modrinth .mrpack (already opened as a zip) into packs/<slug>."""
     d = PACKS / slug
     register_cleanup(d)
+    mark_installing(d)
     idx = json.loads(z.read("modrinth.index.json"))
     deps = idx["dependencies"]
     loader, lver = next(((k.replace("-loader", ""), deps[k])
@@ -341,23 +443,58 @@ def install_mrpack(z, slug, title, version, job):
     return slug
 
 
+class _TmpZip(zipfile.ZipFile):
+    """A downloaded archive opened straight from disk (not loaded into RAM); the file is deleted on close."""
+
+    def __init__(self, path):
+        super().__init__(path)
+        self._tmp = Path(path)
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            try:
+                self._tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def fetch_zip(url, label, job):
-    """Download a modpack archive with live progress (pausable / cancellable) and open it."""
-    tmp = HOME / "tmp" / f"dl-{abs(hash(url)) % 10**8}.zip"
+    """Download a modpack archive with live progress (pausable / cancellable) and open it from disk."""
+    tmp = HOME / "tmp" / f"dl-{hashlib.sha1(url.encode()).hexdigest()[:12]}.zip"
     setjob(job, f"Downloading {label}", progress=0.0)
     download(url, tmp, progress=lambda d, t: setjob(job, f"Downloading {label} – {d / 1048576:.1f} MB" + (f" of {t / 1048576:.1f} MB" if t else ""),
-                                                    progress=(d / t) if t else None))
-    data = tmp.read_bytes()
-    tmp.unlink(missing_ok=True)
-    return zipfile.ZipFile(io.BytesIO(data))
+                                                    progress=(d / t) if t else None, nbytes=d))
+    try:
+        return _TmpZip(tmp)
+    except zipfile.BadZipFile:
+        tmp.unlink(missing_ok=True)
+        raise ValueError("The downloaded modpack file is damaged. Try again.") from None
 
 
-def install_modrinth(pid, job):
+def pick_pack_version(pid, version_id=None):
+    vs = http(f"https://api.modrinth.com/v2/project/{pid}/version")
+    if not vs:
+        raise RuntimeError("This modpack has no downloadable versions.")
+    if version_id:
+        v = next((x for x in vs if x["id"] == version_id), None)
+        if not v:
+            raise RuntimeError("That version of the modpack wasn't found.")
+        return v
+    return next((x for x in vs if x.get("version_type") == "release"), vs[0])
+
+
+def install_modrinth(pid, job, version_id=None):
     proj = http(f"https://api.modrinth.com/v2/project/{pid}")
-    v = http(f"https://api.modrinth.com/v2/project/{pid}/version")[0]
+    v = pick_pack_version(pid, version_id)
     f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
-    z = fetch_zip(f["url"], f"{proj['title']} {v['version_number']}", job)
-    return install_mrpack(z, proj["slug"], proj["title"], v["version_number"], job)
+    setjob(job, "Starting…", title=proj["title"], icon=proj.get("icon_url"))
+    with fetch_zip(f["url"], f"{proj['title']} {v['version_number']}", job) as z:
+        slug = unique_slug(proj["slug"])               # never install over an instance you already have
+        install_mrpack(z, slug, proj["title"], v["version_number"], job)
+    update_meta(slug, lambda m: m.update(project_id=proj["id"], version_id=v["id"]))
+    return slug
 
 
 # ---- CurseForge without an API key: the website's own download endpoint
@@ -385,6 +522,7 @@ def install_cf_zip(z, slug, name, version, job):
     """Install a CurseForge modpack .zip. Uses the API when you have a key, else key-free downloads."""
     d = PACKS / slug
     register_cleanup(d)
+    mark_installing(d)
     man = json.loads(z.read("manifest.json"))
     mls = man["minecraft"]["modLoaders"]
     ml = next((x for x in mls if x.get("primary")), mls[0] if mls else None)
@@ -405,10 +543,13 @@ def install_cf_zip(z, slug, name, version, job):
 
         def one(f):
             try:
+                checkpoint()
                 n = cf_nokey_fetch(f["projectID"], f["fileID"], mc / "mods")
                 files.append({"path": f"mods/{n}", "server": True})
+            except Cancelled:
+                raise
             except Exception as e:
-                fails.append(f"project {f['projectID']} file {f['fileID']}: {e}")
+                fails.append(f"project {f['projectID']} file {f['fileID']}: {friendly(e)}")
             count[0] += 1
             setjob(job, f"Downloading mods {count[0]}/{total}", progress=count[0] / total)
         with ThreadPoolExecutor(min(6, int(cfg().get("parallel", 8)))) as ex:
@@ -426,6 +567,13 @@ def import_pack_file(path, job):
         z = zipfile.ZipFile(path)
     except zipfile.BadZipFile:
         raise ValueError("That file isn't a modpack (.mrpack or CurseForge .zip).") from None
+    try:
+        return _import_zip(z, job)
+    finally:
+        z.close()
+
+
+def _import_zip(z, job):
     names = set(z.namelist())
     if "modrinth.index.json" in names:
         idx = json.loads(z.read("modrinth.index.json"))
@@ -439,20 +587,22 @@ def import_pack_file(path, job):
     else:
         raise ValueError("That doesn't look like a Modrinth (.mrpack) or CurseForge modpack .zip.")
     slug = unique_slug(title)
-    setjob(job, f"Importing {title}…")
-    (install_mrpack if kind == "mr" else install_cf_zip)(z, slug, title, ver, job)
+    setjob(job, f"Importing {title}…", title=title)
+    with z:
+        (install_mrpack if kind == "mr" else install_cf_zip)(z, slug, title, ver, job)
     return slug
 
 
 def do_import(path):
     job = "import:" + os.path.basename(path)
     try:
-        setjob(job, "Reading modpack file…")
+        setjob(job, "Reading modpack file…", kind="import", title=os.path.basename(path).split("-", 1)[-1])
         slug = import_pack_file(path, job)
         n = len(read_meta(slug)["failed"])
-        setjob(job, f"Imported {read_meta(slug)['name']}" + (f" ({n} downloads failed)" if n else ""), done=True, err=False)
+        setjob(job, f"Imported {read_meta(slug)['name']}" + (f" ({n} downloads failed)" if n else ""), done=True,
+               err=False, slug=slug)
     except Exception as e:
-        setjob(job, f"Import failed: {e}", done=True, err=True)
+        fail(job, "Import failed", e)
     finally:
         try:
             os.remove(path)
@@ -460,28 +610,42 @@ def do_import(path):
             pass
 
 
-def install_curseforge(pid, job):
+def install_curseforge(pid, job, file_id=None):
     mod = cf(f"/v1/mods/{pid}")["data"]
-    fl = cf(f"/v1/mods/{pid}/files?pageSize=1")["data"][0]
+    setjob(job, "Starting…", title=mod["name"], icon=(mod.get("logo") or {}).get("thumbnailUrl"))
+    if file_id:
+        fl = cf(f"/v1/mods/{pid}/files/{int(file_id)}")["data"]
+    else:                                           # the pack's main file, else its newest file
+        fl = None
+        if mod.get("mainFileId"):
+            try:
+                fl = cf(f"/v1/mods/{pid}/files/{int(mod['mainFileId'])}")["data"]
+            except Exception:
+                fl = None
+        if not fl:
+            files = sorted(mod.get("latestFiles") or [], key=lambda f: f.get("fileDate", ""), reverse=True)
+            fl = files[0] if files else cf(f"/v1/mods/{pid}/files?pageSize=1")["data"][0]
     url = fl.get("downloadUrl") or f"https://edge.forgecdn.net/files/{fl['id'] // 1000}/{fl['id'] % 1000}/{fl['fileName']}"
-    z = fetch_zip(url, mod["name"], job)
-    return install_cf_zip(z, re.sub(r"[^a-z0-9._-]+", "-", mod["slug"].lower()), mod["name"], fl["displayName"], job)
+    with fetch_zip(url, mod["name"], job) as z:
+        slug = unique_slug(re.sub(r"[^a-z0-9._-]+", "-", mod["slug"].lower()))
+        install_cf_zip(z, slug, mod["name"], fl["displayName"], job)
+    update_meta(slug, lambda m: m.update(project_id=str(mod["id"]), version_id=str(fl["id"])))
+    return slug
 
 
-def do_install(src, pid, icon=None):
+def do_install(src, pid, icon=None, version=None):
     job = f"{src}:{pid}"
     try:
-        setjob(job, "Starting...")
-        slug = install_modrinth(pid, job) if src == "modrinth" else install_curseforge(pid, job)
-        pj = PACKS / slug / "pack.json"
-        meta = json.loads(pj.read_text())
+        setjob(job, "Starting…", kind="pack", icon=icon,
+               retry={"url": "/api/install", "body": {"src": src, "id": pid, "icon": icon, "version": version}})
+        slug = install_modrinth(pid, job, version) if src == "modrinth" else install_curseforge(pid, job, version)
+        meta = read_meta(slug)
         if icon:
-            meta["icon"] = icon
-            pj.write_text(json.dumps(meta, indent=2))
+            update_meta(slug, lambda m: m.update(icon=icon))
         n = len(meta["failed"])
-        setjob(job, f"Installed {meta['name']}" + (f" ({n} downloads failed)" if n else ""), done=True)
+        setjob(job, f"Installed {meta['name']}" + (f" ({n} downloads failed)" if n else ""), done=True, slug=slug)
     except Exception as e:
-        setjob(job, f"Install failed: {e}", done=True, err=True)
+        fail(job, "Install failed", e)
 
 
 # ----------------------------------------------------------------- server
@@ -503,8 +667,8 @@ def install_loader(meta, srv, java="java"):
             url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar"
         inst = srv / "installer.jar"
         download(url, inst)
-        r = subprocess.run([java, "-jar", "installer.jar", "--installServer"], cwd=srv,
-                           capture_output=True, text=True)
+        r = subprocess.run([java, "-jar", "installer.jar", "--installServer"], cwd=srv, capture_output=True,
+                           encoding="utf-8", errors="replace", creationflags=mclaunch.NOWIN)
         if r.returncode != 0:
             raise RuntimeError("Loader installer failed:\n" + (r.stdout[-600:] + r.stderr[-600:]))
         os.remove(inst)
@@ -516,7 +680,8 @@ def install_loader(meta, srv, java="java"):
         if not jar:
             raise RuntimeError("Could not find the installed server launcher")
         return ["-jar", os.path.basename(jar)]
-    raise RuntimeError(f"Servers for '{loader}' aren't supported yet")
+    raise RuntimeError(f"Hearth can't build {loader.capitalize()} servers yet. Fabric, Forge, NeoForge and vanilla "
+                       "servers are supported.")
 
 
 def server_java(meta, report=lambda m, f=None: None):
@@ -533,7 +698,8 @@ def do_create_server(slug, ram_mb, eula=False):
     job = "server:" + slug
     try:
         d = PACKS / slug
-        meta = json.loads((d / "pack.json").read_text())
+        meta = read_meta(slug)
+        setjob(job, "Preparing the server…", kind="server", slug=slug, title=meta.get("name"), icon=meta.get("icon"))
         java = server_java(meta, lambda m, f=None: setjob(job, m, progress=f))
         srv, mc = d / "server", d / "minecraft"
         srv.mkdir(exist_ok=True)
@@ -561,25 +727,28 @@ def do_create_server(slug, ram_mb, eula=False):
         meta["cmd"] = install_loader(meta, srv, java)
         if eula:
             (srv / "eula.txt").write_text("eula=true\n")
-        meta["ram_mb"], meta["server_ready"] = int(ram_mb), True
-        meta.pop("ram", None)
-        (d / "pack.json").write_text(json.dumps(meta, indent=2))
+        cmd = meta["cmd"]
+
+        def fn(m):                                  # merge: the user may have changed the pack meanwhile
+            m["cmd"], m["ram_mb"], m["server_ready"] = cmd, int(ram_mb), True
+            m.pop("ram", None)
+        update_meta(slug, fn)
         setjob(job, "Server ready", done=True)
     except Exception as e:
-        setjob(job, f"Server setup failed: {e}", done=True, err=True)
+        fail(job, "Server setup failed", e)
 
 
 procs, logs, logn, sstats = {}, {}, {}, {}
 
 
-def jvm_flags(meta):
+def jvm_flags(meta, java=None):
     """Memory-lean flags: small initial heap that grows on demand, G1 that returns
     unused memory to the OS. Modern-only flags are skipped on old Java."""
     ram = pack_ram_mb(meta)
     f = [f"-Xms{min(2048, ram)}M", f"-Xmx{ram}M", "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled",
          "-XX:MaxGCPauseMillis=200", "-XX:+DisableExplicitGC", "-XX:MinHeapFreeRatio=10",
          "-XX:MaxHeapFreeRatio=30"]
-    if java_major(server_java(meta)) >= 17:
+    if java_major(java or server_java(meta)) >= 17:
         f += ["-XX:G1PeriodicGCInterval=60000", "-XX:+UseStringDeduplication"]
     for extra in (cfg().get("jvm_args", ""), meta.get("jvm_args", "")):
         f += shlex.split(extra or "")
@@ -606,10 +775,11 @@ def start_server(slug):
     if not eula_ok(slug):
         raise ValueError("Accept the Minecraft EULA first (button on the server page).")
     d = PACKS / slug
-    meta = json.loads((d / "pack.json").read_text())
-    cmd = [server_java(meta)] + jvm_flags(meta) + meta["cmd"] + ["nogui"]
+    meta = read_meta(slug)
+    java = server_java(meta)
+    cmd = [java] + jvm_flags(meta, java) + meta["cmd"] + ["nogui"]
     p = subprocess.Popen(cmd, cwd=d / "server", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, bufsize=1,
+                         stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", bufsize=1,
                          creationflags=0x08000000 if sys.platform == "win32" else 0)
     procs[slug], logs[slug], logn[slug] = p, deque(maxlen=300), 0
     sstats[slug] = {"t0": time.time(), "hist": deque(maxlen=90), "state": "starting", "ping": None}
@@ -620,9 +790,15 @@ def start_server(slug):
     threading.Thread(target=_sampler, args=(slug, p, port), daemon=True).start()
 
     def pump():
-        for line in p.stdout:
-            logs[slug].append(line.rstrip()[:400])
-            logn[slug] += 1
+        try:
+            for line in p.stdout:
+                logs[slug].append(line.rstrip()[:400])
+                logn[slug] += 1
+        except Exception:                           # never stop draining: a full pipe would freeze the server
+            try:
+                p.stdout.buffer.read() if hasattr(p.stdout, "buffer") else None
+            except Exception:
+                pass
         logs[slug].append(f"[server exited with code {p.wait()}]")
         logn[slug] += 1
     threading.Thread(target=pump, daemon=True).start()
@@ -702,23 +878,51 @@ def count_mods(d):
         return 0
 
 
+_pack_cache = {}      # slug -> (stat key, parsed entry): the UI polls every 1-5 s, so only re-read what changed
+
+
+def _mt(p):
+    try:
+        return os.stat(p).st_mtime_ns
+    except OSError:
+        return 0
+
+
 def list_packs():
-    out = []
-    for pj in sorted(PACKS.glob("*/pack.json")):
-        try:
-            m = json.loads(pj.read_text())
-        except Exception:
+    out, seen = [], set()
+    dflt = default_play_ram_mb()
+    try:
+        dirs = sorted(e.name for e in os.scandir(PACKS) if e.is_dir())
+    except OSError:
+        dirs = []
+    for slug in dirs:
+        d = PACKS / slug
+        key = (_mt(d / "pack.json"), _mt(d / "minecraft" / "mods"), _mt(d / "server" / "mods"),
+               _mt(d / "server" / "eula.txt"), dflt)
+        if not key[0] or os.path.exists(d / ".installing"):
             continue
-        m.pop("files", None)
-        slug = m["slug"] = pj.parent.name
+        seen.add(slug)
+        hit = _pack_cache.get(slug)
+        if not hit or hit[0] != key:
+            try:
+                m = json.loads((d / "pack.json").read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            m.pop("files", None)
+            m["slug"] = slug
+            m["ram_mb"] = pack_ram_mb(m)
+            m["mods"] = count_mods(d / "minecraft" / "mods")
+            m["smods"] = count_mods(d / "server" / "mods")
+            m["play_ram_mb"] = play_ram_mb(m)
+            m["added_ids"] = [a["project_id"] for a in m.get("added", [])]
+            m.pop("added", None)
+            m["eula"] = eula_ok(slug)
+            hit = _pack_cache[slug] = (key, m)
+        m = dict(hit[1])
         m["running"] = slug in procs and procs[slug].poll() is None
-        m["ram_mb"] = pack_ram_mb(m)
-        m["mods"] = count_mods(pj.parent / "minecraft" / "mods")
-        m["smods"] = count_mods(pj.parent / "server" / "mods")
-        m["play_ram_mb"] = play_ram_mb(m)
-        m["added_ids"] = [a["project_id"] for a in m.get("added", [])]
-        m["eula"] = eula_ok(slug)
         out.append(m)
+    for s in [s for s in _pack_cache if s not in seen]:
+        _pack_cache.pop(s, None)
     return out
 
 
@@ -853,7 +1057,22 @@ def get_settings():
             "after_launch": c.get("after_launch", "keep"),
             "lib_sort": c.get("lib_sort", "recent"), "lib_view": c.get("lib_view", "grid"),
             "rpc": presence.settings(), "discord_app_id": c.get("discord_app_id", ""),
-            "default_play_ram_mb": default_play_ram_mb()}
+            "default_play_ram_mb": default_play_ram_mb(),
+            **{k: c.get(k, v) for k, v in EXTRA_SETTINGS.items()}}
+
+
+# Hearth 3 settings: key -> default (validated in save_settings)
+EXTRA_SETTINGS = {"health_check": True, "backup_before_update": True, "snapshots_keep": 10, "rail_collapsed": False,
+                  "mod_update_check": True, "start_page": "home", "game_win_w": 0, "game_win_h": 0,
+                  "game_fullscreen": False, "game_jvm_preset": "default", "confirm_close": True,
+                  "show_beta": False, "density": "comfortable"}
+EXTRA_CHECK = {"health_check": bool, "backup_before_update": bool, "rail_collapsed": bool, "mod_update_check": bool,
+               "game_fullscreen": bool, "confirm_close": bool, "show_beta": bool,
+               "snapshots_keep": lambda v: max(1, min(50, int(v))),
+               "start_page": lambda v: v if v in ("home", "library", "discover") else "home",
+               "game_win_w": lambda v: max(0, min(7680, int(v or 0))), "game_win_h": lambda v: max(0, min(4320, int(v or 0))),
+               "game_jvm_preset": lambda v: v if v in ("default", "performance", "lowmem") else "default",
+               "density": lambda v: v if v in ("comfortable", "compact") else "comfortable"}
 
 
 def check_java(path):
@@ -864,6 +1083,11 @@ def check_java(path):
 
 
 def save_settings(b):
+    with common.cfg_edit:
+        _save_settings(b)
+
+
+def _save_settings(b):
     c = cfg()
     if "java_path" in b:
         check_java(b["java_path"].strip())
@@ -939,13 +1163,53 @@ def save_settings(b):
         c["theme"] = th
     if b.get("default_play_ram_mb"):
         c["default_play_ram_mb"] = max(1024, int(b["default_play_ram_mb"]))
+    for k, conv in EXTRA_CHECK.items():
+        if k in b:
+            try:
+                c[k] = conv(b[k])
+            except (TypeError, ValueError):
+                raise ValueError(f"Invalid value for {k}.") from None
     save_cfg(c)
-    _cache.clear()
+    if any(k in b for k in ("cf_key", "cf_key_clear")):
+        _cache.clear()
+
+
+PACK_OPTS = {"fav": bool, "group": lambda v: str(v).strip()[:24], "notes": lambda v: str(v)[:2000],
+             "color": lambda v: v if re.fullmatch(r"#[0-9a-fA-F]{6}|", str(v)) else "",
+             "win_w": lambda v: max(0, min(7680, int(v or 0))), "win_h": lambda v: max(0, min(4320, int(v or 0))),
+             "fullscreen": lambda v: None if v in ("", None, "default") else bool(v), "join": lambda v: re.sub(r"[^\w.:-]", "", str(v))[:80],
+             "launch_mode": lambda v: v if v in ("", "official", "offline", "hearth") else "",
+             "jvm_preset": lambda v: v if v in ("", "default", "performance", "lowmem") else "",
+             "health_check": bool}
 
 
 def save_pack_settings(slug, b):
+    with _meta_lock:
+        _save_pack_settings(slug, b)
+
+
+def _save_pack_settings(slug, b):
     pj = PACKS / slug / "pack.json"
-    m = json.loads(pj.read_text())
+    m = read_meta(slug)
+    for k, conv in PACK_OPTS.items():
+        if k in b:
+            v = conv(b[k])
+            if v is None or (v in ("", 0) and k not in ("fav", "fullscreen", "health_check")):
+                m.pop(k, None)
+            else:
+                m[k] = v
+    if b.get("loader_ver") is not None and m.get("loader") != "vanilla":
+        lv = str(b["loader_ver"]).strip()
+        if not re.fullmatch(r"[\w.+-]{1,60}", lv):
+            raise ValueError("Pick a loader version.")
+        m["loader_ver"] = lv
+    if b.get("mc"):
+        mc = str(b["mc"]).strip()
+        if not re.fullmatch(r"[\w.+ -]{1,40}", mc):
+            raise ValueError("That isn't a Minecraft version.")
+        if mc != m.get("mc") and m.get("loader") != "vanilla" and not b.get("loader_ver"):
+            raise ValueError("Changing the Minecraft version needs a matching loader version too.")
+        m["mc"] = mc
     if b.get("ram_mb"):
         m["ram_mb"] = max(512, int(b["ram_mb"]))
         m.pop("ram", None)
@@ -958,9 +1222,9 @@ def save_pack_settings(slug, b):
         m["play_ram_mb"] = max(1024, int(b["play_ram_mb"]))
     if "play_jvm_args" in b:
         m["play_jvm_args"] = b["play_jvm_args"].strip()
-    if b.get("name", "").strip():
-        m["name"] = b["name"].strip()[:40]
-    pj.write_text(json.dumps(m, indent=2))
+    if str(b.get("name", "")).strip():
+        m["name"] = str(b["name"]).strip()[:40]
+    write_json(pj, m)
 
 
 def lan_ip():
@@ -975,8 +1239,9 @@ def lan_ip():
         s.close()
 
 
-OPEN_OK = {"minecraft", "server", "backups", "minecraft/mods", "server/mods", "minecraft/resourcepacks",
-           "minecraft/shaderpacks", "minecraft/saves"}
+OPEN_OK = {"minecraft", "server", "backups", "snapshots", "minecraft/mods", "server/mods", "minecraft/resourcepacks",
+           "minecraft/shaderpacks", "minecraft/saves", "minecraft/config", "minecraft/logs", "minecraft/crash-reports",
+           "minecraft/screenshots"}
 
 
 
@@ -987,14 +1252,17 @@ _meta_lock = threading.RLock()
 
 
 def read_meta(slug):
-    return json.loads((PACKS / slug / "pack.json").read_text())
+    try:
+        return json.loads((PACKS / slug / "pack.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError("That instance doesn't exist any more.") from None
 
 
 def update_meta(slug, fn):
     with _meta_lock:
         m = read_meta(slug)
         fn(m)
-        (PACKS / slug / "pack.json").write_text(json.dumps(m, indent=2))
+        write_json(PACKS / slug / "pack.json", m)
 
 
 def default_play_ram_mb():
@@ -1022,12 +1290,14 @@ def create_instance(name, mc, loader, lver):
         raise ValueError("Unknown mod loader.")
     if loader != "vanilla" and not lver:
         raise ValueError("Pick a loader version.")
+    if not re.fullmatch(r"[\w.+ -]{1,40}", mc or ""):
+        raise ValueError("Pick a Minecraft version.")
     slug = unique_slug(name)
     d = PACKS / slug
     (d / "minecraft" / "mods").mkdir(parents=True)
     meta = {"name": name, "src": "custom", "version": "", "mc": mc, "loader": loader,
-            "loader_ver": lver or "", "files": [], "failed": [], "added": []}
-    (d / "pack.json").write_text(json.dumps(meta, indent=2))
+            "loader_ver": lver or "", "files": [], "failed": [], "added": [], "installed": int(time.time())}
+    write_json(d / "pack.json", meta)
     return slug
 
 
@@ -1055,40 +1325,62 @@ def mr_loaders(loader):
     return ["quilt", "fabric"] if loader == "quilt" else [loader]
 
 
-def search_mods(q, slug, offset=0):
+MOD_TYPES = ("mod", "resourcepack", "shader")
+
+
+def search_mods(q, slug, offset=0, sort="", cat="", env="", ptype="mod"):
     m = read_meta(slug)
-    if m["loader"] == "vanilla":
+    ptype = ptype if ptype in MOD_TYPES else "mod"
+    if m["loader"] == "vanilla" and ptype == "mod":
         raise ValueError("Vanilla instances can't run mods. Make an instance with Fabric, Quilt, Forge or NeoForge.")
-    facets = [["project_type:mod"], [f"versions:{m['mc']}"], [f"categories:{l}" for l in mr_loaders(m["loader"])]]
+    cat = cat if CATS_RE.match(cat or "") else ""
+    facets = [[f"project_type:{ptype}"], [f"versions:{m['mc']}"]]
+    if ptype == "mod":
+        facets.append([f"categories:{l}" for l in mr_loaders(m["loader"])])
+    if cat:
+        facets.append([f"categories:{cat}"])
+    if env == "client":
+        facets.append(["client_side:required", "client_side:optional"])
+    elif env == "server":
+        facets.append(["server_side:required", "server_side:optional"])
+    index = SORTS[sort][0] if sort in SORTS and sort != "popular" else ("relevance" if q else "downloads")
+    key = ("mods", q, slug, m["mc"], m["loader"], int(offset), index, cat, env, ptype)
+    hit = _cache.get_fresh(key)
+    if hit is not None:
+        return hit
     r = http("https://api.modrinth.com/v2/search?" + urllib.parse.urlencode(
-        {"query": q, "facets": json.dumps(facets), "limit": 30, "offset": int(offset),
-         "index": "relevance" if q else "downloads"}))
-    return {"total": r["total_hits"], "hits": [
-        {"id": h["project_id"], "name": h["title"], "desc": h["description"], "icon": h.get("icon_url"),
-         "downloads": h["downloads"], "server": h.get("server_side"), "client": h.get("client_side")}
-        for h in r["hits"]]}
+        {"query": q, "facets": json.dumps(facets), "limit": 30, "offset": int(offset), "index": index}))
+    return _cache.put(key, {"total": r["total_hits"], "hits": [_mr_hit(h) for h in r["hits"]]})
 
 
-def pick_version(pid, mc, loader):
-    vs = http(f"https://api.modrinth.com/v2/project/{pid}/version?" + urllib.parse.urlencode(
-        {"loaders": json.dumps(mr_loaders(loader)), "game_versions": json.dumps([mc])}))
+def pick_version(pid, mc, loader, ptype="mod"):
+    q = {"game_versions": json.dumps([mc])}
+    if ptype == "mod":
+        q["loaders"] = json.dumps(mr_loaders(loader))
+    vs = http(f"https://api.modrinth.com/v2/project/{pid}/version?" + urllib.parse.urlencode(q))
     return next((v for v in vs if v["version_type"] == "release"), vs[0] if vs else None)
 
 
-def install_mod(slug, pid, seen=None, job=None):
-    """Install a Modrinth mod plus its required dependencies. Returns the titles installed."""
+PTYPE_DIR = {"mod": "mods", "resourcepack": "resourcepacks", "shader": "shaderpacks"}
+
+
+def install_mod(slug, pid, seen=None, job=None, version_id=None):
+    """Install a Modrinth mod (or resource pack / shader) plus its required dependencies. Returns the titles installed."""
     seen = set() if seen is None else seen
     if pid in seen:
         return []
     seen.add(pid)
     meta = read_meta(slug)
-    if pid in {a["project_id"] for a in meta.get("added", [])}:
+    if pid in {a["project_id"] for a in meta.get("added", [])} and not version_id:
         return []
     mc, loader = meta["mc"], meta["loader"]
     proj = http(f"https://api.modrinth.com/v2/project/{pid}")
-    v = pick_version(pid, mc, loader)
+    ptype = proj.get("project_type", "mod") if proj.get("project_type") in PTYPE_DIR else "mod"
+    if ptype == "mod" and loader == "vanilla":
+        raise RuntimeError("Vanilla instances can't run mods.")
+    v = http(f"https://api.modrinth.com/v2/version/{version_id}") if version_id else pick_version(pid, mc, loader, ptype)
     if not v:
-        raise RuntimeError(f"{proj['title']} has no version for Minecraft {mc} on {loader}.")
+        raise RuntimeError(f"{proj['title']} has no version for Minecraft {mc}" + (f" on {LOADER_NAMES.get(loader, loader)}." if ptype == "mod" else "."))
     done = []
     for dep in v.get("dependencies", []):
         if dep.get("dependency_type") == "required" and dep.get("project_id"):
@@ -1097,7 +1389,19 @@ def install_mod(slug, pid, seen=None, job=None):
         setjob(job, f"Installing {proj['title']}…")
     f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
     name = os.path.basename(f["filename"])
+    if ptype != "mod":                                 # resource packs / shaders: just the file
+        dest = safe_path(PACKS / slug / "minecraft" / PTYPE_DIR[ptype], name)
+        get_file([f["url"]], dest, (f.get("hashes") or {}).get("sha1"))
+        return done + [proj["title"]]
     server_ok = proj.get("server_side") != "unsupported"
+    if version_id:                                     # replacing a version: remove the old file of this project
+        for a in meta.get("added", []):
+            if a["project_id"] == pid and a["file"] != name:
+                try:
+                    (mods_dir(slug, "client") / a["file"]).unlink(missing_ok=True)
+                except OSError:
+                    pass
+                forget_file(slug, a["file"])
     get_file([f["url"]], safe_path(mods_dir(slug, "client"), name), (f.get("hashes") or {}).get("sha1"))
     if meta.get("server_ready") and server_ok:
         try:
@@ -1107,57 +1411,76 @@ def install_mod(slug, pid, seen=None, job=None):
 
     def fn(m):
         m.setdefault("files", []).append({"path": f"mods/{name}", "server": server_ok})
-        m.setdefault("added", []).append({"project_id": pid, "name": proj["title"], "file": name,
-                                          "icon": proj.get("icon_url")})
+        m["added"] = [a for a in m.get("added", []) if a["project_id"] != pid]
+        m["added"].append({"project_id": pid, "name": proj["title"], "file": name, "icon": proj.get("icon_url"),
+                           "version": v.get("version_number")})
     update_meta(slug, fn)
     return done + [proj["title"]]
 
 
-CF_LOADER = {"forge": 1, "fabric": 4, "quilt": 5, "neoforge": 6}
+LOADER_NAMES = {"vanilla": "Vanilla", "fabric": "Fabric", "quilt": "Quilt", "forge": "Forge", "neoforge": "NeoForge"}
 
 
-def cf_search_mods(q, slug, offset=0):
+def cf_search_mods(q, slug, offset=0, sort=""):
     m = read_meta(slug)
     if m["loader"] == "vanilla":
         raise ValueError("Vanilla instances can't run mods. Make an instance with Fabric, Quilt, Forge or NeoForge.")
     params = {"gameId": 432, "classId": 6, "gameVersion": m["mc"], "modLoaderType": CF_LOADER[m["loader"]],
-              "pageSize": 30, "index": int(offset), "sortField": 1 if q else 2, "sortOrder": "desc"}
+              "pageSize": 30, "index": int(offset), "sortOrder": "desc",
+              "sortField": SORTS[sort][1] if sort in SORTS and sort != "popular" else (1 if q else 2)}
     if q:
         params["searchFilter"] = q
+    key = ("cfmods", tuple(sorted(params.items())))
+    hit = _cache.get_fresh(key)
+    if hit is not None:
+        return hit
     r = cf("/v1/mods/search?" + urllib.parse.urlencode(params))
-    return {"total": r.get("pagination", {}).get("totalCount", len(r["data"])), "hits": [
-        {"id": f"cf:{h['id']}", "name": h["name"], "desc": h.get("summary", ""),
-         "icon": (h.get("logo") or {}).get("thumbnailUrl"), "downloads": int(h.get("downloadCount", 0)),
-         "server": None, "client": None, "blocked": h.get("allowModDistribution") is False}
-        for h in r["data"]]}
+    return _cache.put(key, {"total": r.get("pagination", {}).get("totalCount", len(r["data"])),
+                            "hits": [_cf_hit(h, "cf:") for h in r["data"]]})
 
 
-def install_cf_mod(slug, mid, seen=None, job=None):
-    """Install a CurseForge mod plus required dependencies. Returns the names installed."""
+def install_cf_mod(slug, mid, seen=None, job=None, file_id=None):
+    """Install a CurseForge mod plus required dependencies. Returns the names installed.
+    file_id picks one exact file (Versions tab); it replaces the copy that is already installed."""
     seen = set() if seen is None else seen
     key = f"cf:{int(mid)}"
     if key in seen:
         return []
     seen.add(key)
     meta = read_meta(slug)
-    if key in {a["project_id"] for a in meta.get("added", [])}:
+    old = next((a for a in meta.get("added", []) if a["project_id"] == key), None)
+    if old and not file_id:
         return []
     mc, loader = meta["mc"], meta["loader"]
     mod = cf(f"/v1/mods/{int(mid)}")["data"]
-    files = cf(f"/v1/mods/{int(mid)}/files?" + urllib.parse.urlencode(
-        {"gameVersion": mc, "modLoaderType": CF_LOADER.get(loader, 0), "pageSize": 20}))["data"]
-    files.sort(key=lambda f: (f.get("releaseType") != 1, -(len(f.get("fileDate", "")) and
-                                                           int(re.sub(r"\D", "", f["fileDate"])[:14] or 0))))
-    if not files:
-        raise RuntimeError(f"{mod['name']} has no file for Minecraft {mc} on {loader}.")
-    fl = files[0]
+    if file_id:
+        fl = cf(f"/v1/mods/{int(mid)}/files/{int(file_id)}")["data"]
+    else:
+        files = cf(f"/v1/mods/{int(mid)}/files?" + urllib.parse.urlencode(
+            {"gameVersion": mc, "modLoaderType": CF_LOADER.get(loader, 0), "pageSize": 20}))["data"]
+        files.sort(key=lambda f: (f.get("releaseType") != 1, -(len(f.get("fileDate", "")) and
+                                                               int(re.sub(r"\D", "", f["fileDate"])[:14] or 0))))
+        if not files:
+            raise RuntimeError(f"{mod['name']} has no file for Minecraft {mc} on {loader}.")
+        fl = files[0]
+    if old and old.get("file") and old["file"] != os.path.basename(fl["fileName"]):
+        for side in ("client", "server"):
+            for f in (mods_dir(slug, side) / old["file"], mods_dir(slug, side) / (old["file"] + ".disabled")):
+                f.unlink(missing_ok=True)
+
+        def drop(m):
+            m["added"] = [a for a in m.get("added", []) if a["project_id"] != key]
+            m["files"] = [f for f in m.get("files", []) if os.path.basename(f["path"]) != old["file"]]
+        update_meta(slug, drop)
     done = []
     for dep in fl.get("dependencies", []):
         if dep.get("relationType") == 3:
             try:
                 done += install_cf_mod(slug, dep["modId"], seen, job)
-            except Exception:
-                pass
+            except Cancelled:
+                raise
+            except Exception as e:
+                done.append(f"(a required mod couldn't be added: {friendly(e)})")
     if not fl.get("downloadUrl"):
         raise RuntimeError(f"{mod['name']}: its author only allows downloads on curseforge.com. Download the .jar "
                            "there and add it with 'Add .jar files'.")
@@ -1210,17 +1533,19 @@ def add_jar(slug, filename, data):
     return name
 
 
-def do_install_mod(slug, pid):
+def do_install_mod(slug, pid, version=None, title=None, icon=None):
     job = f"mod:{slug}:{pid}"
     try:
-        setjob(job, "Installing mod…")
+        setjob(job, "Installing…", kind="mod", slug=slug, title=title, icon=icon,
+               retry={"url": "/api/mod/install", "body": {"slug": slug, "id": pid, "version": version, "title": title,
+                                                         "icon": icon}})
         if str(pid).startswith("cf:"):
-            names = install_cf_mod(slug, int(str(pid)[3:]), job=job)
+            names = install_cf_mod(slug, int(str(pid)[3:]), job=job, file_id=int(version) if version else None)
         else:
-            names = install_mod(slug, pid, job=job)
+            names = install_mod(slug, pid, job=job, version_id=version)
         setjob(job, ("Installed " + ", ".join(names)) if names else "Already installed", done=True)
     except Exception as e:
-        setjob(job, f"Couldn't install mod: {e}", done=True, err=True)
+        fail(job, "Couldn't install", e)
 
 
 # ------------------------------------------------------------------ extras
@@ -1236,17 +1561,39 @@ def duplicate_instance(slug):
             except OSError:
                 pass
         return shutil.copy2(a, b)
-    shutil.copytree(src, PACKS / new, copy_function=cp,
-                    ignore=shutil.ignore_patterns("server", "backups", "logs", "crash-reports"))
+    top = {str(src): {"server", "backups", "snapshots"}, str(src / "minecraft"): {"logs", "crash-reports"}}
+
+    def ignore(d, names):                          # only skip these at the top levels, not inside configs
+        return [n for n in names if n in top.get(str(Path(d)), ())]
+    shutil.copytree(src, PACKS / new, copy_function=cp, ignore=ignore)
     nm = read_meta(new)
-    for k in ("server_ready", "cmd", "playtime_s", "last_played", "ram_mb"):
+    for k in ("server_ready", "cmd", "playtime_s", "last_played", "ram_mb", "fav"):
         nm.pop(k, None)
     nm["name"] = (m["name"] + " copy")[:40]
-    (PACKS / new / "pack.json").write_text(json.dumps(nm, indent=2))
+    nm["installed"] = int(time.time())
+    write_json(PACKS / new / "pack.json", nm)
     return new
 
 
-def check_updates(slug):
+_sha_cache = {}
+
+
+def jar_sha1(path):
+    """sha1 of a mod file, cached by path + size + mtime (hashing 200 mods on every check was slow)."""
+    st = os.stat(path)
+    k = (str(path), st.st_size, st.st_mtime_ns)
+    h = _sha_cache.get(k)
+    if not h:
+        if len(_sha_cache) > 5000:
+            _sha_cache.clear()
+        h = _sha_cache[k] = sha1_of(path)
+    return h
+
+
+_upd_cache = {}
+
+
+def check_updates(slug, cached=False):
     """Mods in this instance that have a newer version on Modrinth (matched by file hash)."""
     meta = read_meta(slug)
     if meta["loader"] == "vanilla":
@@ -1256,25 +1603,40 @@ def check_updates(slug):
     if d.exists():
         for e in os.scandir(d):
             if e.is_file() and e.name.endswith(".jar"):
-                hashes[sha1_of(e.path)] = e.name
+                hashes[jar_sha1(e.path)] = e.name
     if not hashes:
+        _upd_cache[slug] = (time.time(), [])
         return []
+    sig = (tuple(sorted(hashes)), meta["mc"], meta["loader"], bool(cfg().get("show_beta", False)))
+    hit = _upd_cache.get(slug)
+    if cached and hit and len(hit) > 2 and hit[2] == sig and time.time() - hit[0] < 1800:
+        return hit[1]
     r = http("https://api.modrinth.com/v2/version_files/update",
              {"hashes": list(hashes), "algorithm": "sha1", "loaders": mr_loaders(meta["loader"]),
               "game_versions": [meta["mc"]]})
     out = []
+    betas = cfg().get("show_beta", False)
     for h, v in r.items():
+        if v.get("version_type", "release") != "release" and not betas:
+            continue                     # a beta/alpha is never offered as an "update" unless the user wants betas
         f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
         if (f.get("hashes") or {}).get("sha1") != h and h in hashes:
             out.append({"file": hashes[h], "name": mod_info(d / hashes[h])[0] or hashes[h],
                         "version": v["version_number"], "new_file": os.path.basename(f["filename"]),
                         "url": f["url"], "sha1": (f.get("hashes") or {}).get("sha1"),
-                        "project_id": v["project_id"]})
+                        "project_id": v["project_id"], "type": v.get("version_type", "release")})
+    _upd_cache[slug] = (time.time(), out, sig)
+    try:
+        update_meta(slug, lambda m: m.update(updates_n=len(out), updates_ts=int(time.time())))
+    except Exception:
+        pass
     return out
 
 
-def apply_updates(slug, job=None):
+def apply_updates(slug, job=None, only=None):
     ups = check_updates(slug)
+    if only:
+        ups = [u for u in ups if u["file"] in set(only)]
     srv = mods_dir(slug, "server")
     for n, u in enumerate(ups, 1):
         if job:
@@ -1299,17 +1661,25 @@ def apply_updates(slug, job=None):
                 if a["file"] == u["file"]:
                     a["file"] = u["new_file"]
         update_meta(slug, fn)
+    _upd_cache.pop(slug, None)
+    left = len(check_updates(slug)) if ups else 0
+    update_meta(slug, lambda m: m.update(updates_n=left))
     return len(ups)
 
 
-def do_update_mods(slug):
+def do_update_mods(slug, only=None, backup=None):
     job = "update:" + slug
     try:
-        setjob(job, "Checking for updates…")
-        n = apply_updates(slug, job)
+        meta = read_meta(slug)
+        setjob(job, "Checking for updates…", kind="update", slug=slug, title=meta.get("name"), icon=meta.get("icon"))
+        if backup if backup is not None else cfg().get("backup_before_update", True):
+            import manage
+            setjob(job, "Saving a snapshot first (Backups tab)…")
+            manage.snapshot(slug, "Before mod update", mods_only=True)
+        n = apply_updates(slug, job, only)
         setjob(job, f"Updated {n} mod{'s' if n != 1 else ''}" if n else "Everything is up to date", done=True)
     except Exception as e:
-        setjob(job, f"Update failed: {e}", done=True, err=True)
+        fail(job, "Update failed", e)
 
 
 def backups_dir(slug):
@@ -1345,11 +1715,11 @@ def backup_world(slug, job=None):
 def do_backup(slug):
     job = "backup:" + slug
     try:
-        setjob(job, "Backing up the world…")
+        setjob(job, "Backing up the server world…", kind="backup", slug=slug, title=read_meta(slug).get("name"))
         n = backup_world(slug, job)
         setjob(job, f"Backup saved: {n}", done=True)
     except Exception as e:
-        setjob(job, f"Backup failed: {e}", done=True, err=True)
+        fail(job, "Backup failed", e)
 
 
 def list_backups(slug):
@@ -1466,7 +1836,7 @@ def import_launcher_instance(path, report=lambda m, f=None: None):
         files = [{"path": f"mods/{f.name}", "server": True} for f in sorted((mc_dir / "mods").glob("*.jar"))]
         meta = {"name": inst["name"], "src": "imported", "version": "", "mc": inst["mc"], "loader": inst["loader"],
                 "loader_ver": inst["loader_ver"], "files": files, "failed": [], "added": []}
-        (d / "pack.json").write_text(json.dumps(meta, indent=2))
+        write_json(d / "pack.json", meta)
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
         raise
@@ -1480,14 +1850,14 @@ def do_import_launcher(path):
         slug = import_launcher_instance(path, lambda m, f=None: setjob(job, m, progress=f))
         setjob(job, f"Imported {read_meta(slug)['name']}", done=True)
     except Exception as e:
-        setjob(job, f"Import failed: {e}", done=True, err=True)
+        fail(job, "Import failed", e)
 
 
 def finish_cancelled():
     """Called by a job thread that was cancelled: remove half-installed packs and mark the job."""
     key = bound_key()
     for d in (CTL.get(key) or {}).get("cleanup", []):
-        if d.exists() and not (d / "pack.json").exists():
+        if d.exists() and (not (d / "pack.json").exists() or (d / ".installing").exists()):
             shutil.rmtree(d, ignore_errors=True)
     if key:
         setjob(key, "Cancelled", done=True)
@@ -1508,7 +1878,39 @@ def job_control(key, action):
 
 
 # ---------------------------------------------------------------- project pages
-_detail_cache = {}
+_detail_cache = TTLCache(300, 60)
+_ver_cache = TTLCache(300, 60)
+RELEASE = {1: "release", 2: "beta", 3: "alpha"}
+
+
+def project_versions(src, pid):
+    """Versions of a project for the 'Versions' tab: newest first."""
+    pid = str(pid)
+    if pid.startswith("cf:"):
+        src, pid = "curseforge", pid[3:]
+    if not re.fullmatch(r"[\w-]{1,40}", pid):
+        raise ValueError("bad id")
+    hit = _ver_cache.get_fresh((src, pid))
+    if hit is not None:
+        return hit
+    out = []
+    if src == "modrinth":
+        for v in http(f"https://api.modrinth.com/v2/project/{pid}/version")[:150]:
+            out.append({"id": v["id"], "name": v.get("name") or v["version_number"], "number": v["version_number"],
+                        "type": v.get("version_type", "release"), "date": (v.get("date_published") or "")[:10],
+                        "mc": v.get("game_versions", [])[-6:], "loaders": v.get("loaders", []),
+                        "downloads": v.get("downloads", 0)})
+    else:
+        names = {1: "forge", 4: "fabric", 5: "quilt", 6: "neoforge"}
+        for f in cf(f"/v1/mods/{int(pid)}/files?pageSize=50")["data"]:
+            gv = f.get("gameVersions", [])
+            out.append({"id": str(f["id"]), "name": f.get("displayName") or f.get("fileName"), "number": f.get("fileName"),
+                        "type": RELEASE.get(f.get("releaseType"), "release"), "date": (f.get("fileDate") or "")[:10],
+                        "mc": [x for x in gv if re.match(r"\d", x)][-6:],
+                        "loaders": [x.lower() for x in gv if x.lower() in names.values()],
+                        "downloads": f.get("downloadCount", 0)})
+        out.sort(key=lambda x: x["date"], reverse=True)
+    return _ver_cache.put((src, pid), out)
 
 
 def project_detail(src, pid, kind="pack"):
@@ -1519,8 +1921,9 @@ def project_detail(src, pid, kind="pack"):
     if not re.fullmatch(r"[\w-]{1,40}", pid):
         raise ValueError("bad id")
     key = (src, pid)
-    if key in _detail_cache and time.time() - _detail_cache[key][0] < 300:
-        return _detail_cache[key][1]
+    hit = _detail_cache.get_fresh(key)
+    if hit is not None:
+        return hit
     if src == "modrinth":
         j = http(f"https://api.modrinth.com/v2/project/{pid}")
         try:
@@ -1565,5 +1968,4 @@ def project_detail(src, pid, kind="pack"):
              "license": "", "authors": [a["name"] for a in j.get("authors", [])][:6], "links": links,
              "gallery": [{"url": s["url"], "title": s.get("title") or ""} for s in j.get("screenshots", [])],
              "body": body, "body_type": "html"}
-    _detail_cache[key] = (time.time(), d)
-    return d
+    return _detail_cache.put(key, d)
