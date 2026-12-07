@@ -4,6 +4,7 @@ Every release needs a section here – its text becomes the release notes and th
 
 ## 3.0.4
 - Fixed: when Windows Security blocked an update download, Hearth showed "[Errno 22] Invalid argument". It now says plainly that the antivirus blocked the installer, that your current version is untouched, and where to look (Windows Security > Protection history). Other downloads (mods, packs) show the same clear message.
+- Fixed: Hearth's own update showed up as "Mod updates" in the downloads list. It's now called "Hearth update".
 - Hearth.exe and the installer now carry full version details (product, company, description), which helps Windows Security and other antivirus tools recognise them.
 
 ## 3.0.3

@@ -941,7 +941,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   pDetail.refresh=drAct}
 
 /* ---------------- Downloads ---------------- */
-const jobTitle=k=>{const [t]=(k||'').split(':');const m={modrinth:'Modpack from Modrinth',curseforge:'Modpack from CurseForge',mod:'Mod install',game:'Minecraft game files',official:'Minecraft Launcher',server:'Server setup',update:'Mod updates',backup:'World backup',import:'Import',export:'Export',snapshot:'Instance backup',restore:'Restore backup',world:'World backup',fix:'Install missing mod',hearth:'Hearth update'};return m[t]||t};
+const jobTitle=k=>{if(k==='update:app')return 'Hearth update';const [t]=(k||'').split(':');const m={modrinth:'Modpack from Modrinth',curseforge:'Modpack from CurseForge',mod:'Mod install',game:'Minecraft game files',official:'Minecraft Launcher',server:'Server setup',update:'Mod updates',backup:'World backup',import:'Import',export:'Export',snapshot:'Instance backup',restore:'Restore backup',world:'World backup',fix:'Install missing mod',hearth:'Hearth update'};return m[t]||t};
 const RETRY_OK=new Set(['/api/install','/api/mod/install']);
 const dlRows=new Map();
 function pDownloads(){dlRows.clear();const w=$('wrap');w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Downloads'),el('p',{},'Installs, updates, backups and game files')),
