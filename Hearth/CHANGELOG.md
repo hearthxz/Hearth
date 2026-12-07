@@ -2,6 +2,10 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.0.4
+- Fixed: when Windows Security blocked an update download, Hearth showed "[Errno 22] Invalid argument". It now says plainly that the antivirus blocked the installer, that your current version is untouched, and where to look (Windows Security > Protection history). Other downloads (mods, packs) show the same clear message.
+- Hearth.exe and the installer now carry full version details (product, company, description), which helps Windows Security and other antivirus tools recognise them.
+
 ## 3.0.3
 - Fixed: the mod health check wrongly said "Minecraft will most likely crash" on popular modpacks such as Cobblemon, Fabulously Optimized and Vanilla Perfected. Some mods ship one file for several mod loaders; Hearth now only checks what that file needs on your instance's loader (for example, a Fabric instance no longer reports "needs neoforge").
 

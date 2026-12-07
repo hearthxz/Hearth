@@ -3,7 +3,7 @@ import hashlib, json, os, re, shutil, ssl, sys, threading, time, urllib.error, u
 from pathlib import Path
 
 APP = "Hearth"
-VERSION = "3.0.3"
+VERSION = "3.0.4"
 HOME = Path.home() / ".hearth"
 PACKS, CACHE, SHARED = HOME / "packs", HOME / "cache", HOME / "shared"
 JAVAS, SKINS = HOME / "java", HOME / "skins"
@@ -32,6 +32,21 @@ class HttpError(Exception):
     def __init__(self, code, body):
         super().__init__(f"HTTP {code}: {body[:300]}")
         self.code, self.body = code, body
+
+
+class AntivirusBlocked(OSError):
+    """Windows Security (or another antivirus) stopped a file while it was being written.
+    Windows reports that as ERROR_VIRUS_INFECTED/DELETED (225/226), which Python's file
+    writes surface as a bare "[Errno 22] Invalid argument"."""
+    def __init__(self, name):
+        super().__init__(22, f"Your antivirus blocked {name}")
+        self.name = name
+
+
+def _is_av_block(e):
+    if not isinstance(e, OSError) or isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)):
+        return False
+    return getattr(e, "winerror", None) in (225, 226) or e.errno == 22
 
 
 class Cancelled(BaseException):
@@ -156,9 +171,15 @@ def download(url, dest, sha1=None, progress=None):
         if sha1 and sha1_of(tmp) != sha1:
             raise IOError(f"checksum mismatch for {dest.name}")
         tmp.replace(dest)
+    except OSError as e:
+        if _is_av_block(e) and not isinstance(e, AntivirusBlocked):
+            raise AntivirusBlocked(dest.name) from e
+        raise
     finally:
-        if tmp.exists():
-            tmp.unlink()
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def safe_path(root, rel):
@@ -241,6 +262,9 @@ def friendly(e):
         if e.code >= 500:
             return f"The download server had a problem (HTTP {e.code}). Try again in a few minutes."
         return str(e)
+    if isinstance(e, AntivirusBlocked):
+        return (f"Windows Security (your antivirus) blocked {e.name} and removed it. "
+                "See Windows Security > Protection history for details.")
     if isinstance(e, PermissionError) or getattr(e, "winerror", None) in (5, 32, 33):
         return "A file is in use or locked. Close Minecraft (or the server) and try again."
     if isinstance(e, urllib.error.URLError):

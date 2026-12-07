@@ -24,6 +24,13 @@ CloseApplications=yes
 RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64compatible
 VersionInfoVersion={#MyAppVersion}
+VersionInfoCompany=Hearth
+VersionInfoDescription=Hearth Setup - Minecraft modpack launcher and home server
+VersionInfoProductName=Hearth
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoCopyright=Hearth contributors
+AppPublisherURL=https://hearth-mc.pages.dev/
+AppSupportURL=https://github.com/hearthxz/Hearth/issues
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: checkedonce

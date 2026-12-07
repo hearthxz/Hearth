@@ -2,7 +2,7 @@
 import hashlib, json, os, re, subprocess, sys, time, urllib.parse, webbrowser
 
 import packs as P
-from common import APP, VERSION, HOME, ASSETS, http, download
+from common import APP, VERSION, HOME, ASSETS, http, download, AntivirusBlocked, _is_av_block
 
 ALLOWED_HOSTS = ("github.com",)
 _cache = {}
@@ -65,7 +65,12 @@ def do_update():
         download(info["url"], dest, progress=lambda d, t: P.setjob(
             job, f"Downloading {label} – {d / 1048576:.1f} MB" + (f" of {t / 1048576:.1f} MB" if t else ""),
             progress=(d / t) if t else None))
-        data = dest.read_bytes()
+        try:
+            data = dest.read_bytes()
+        except OSError as e:          # quarantined right after the download finished
+            if isinstance(e, FileNotFoundError) or _is_av_block(e):
+                raise AntivirusBlocked(dest.name) from e
+            raise
         if len(data) < 1_000_000 or data[:2] != b"MZ":
             raise RuntimeError("The downloaded file doesn't look like the Hearth installer.")
         if info.get("sha_url") and _host_ok(info["sha_url"]):
@@ -74,10 +79,21 @@ def do_update():
                 dest.unlink(missing_ok=True)
                 raise RuntimeError("The download is corrupted (checksum mismatch). Nothing was installed.")
         P.setjob(job, "Starting the installer – Hearth will restart", done=True)
-        subprocess.Popen([str(dest), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
-                         creationflags=0x00000008 | 0x00000200, close_fds=True)
+        try:
+            subprocess.Popen([str(dest), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                             creationflags=0x00000008 | 0x00000200, close_fds=True)
+        except OSError as e:
+            if isinstance(e, FileNotFoundError) or _is_av_block(e):
+                raise AntivirusBlocked(dest.name) from e
+            raise
         P.stop_all_servers()
         time.sleep(1.2)
         os._exit(0)
+    except AntivirusBlocked:
+        # Usually a false alarm on a brand-new unsigned build (Defender's machine-learning check).
+        P.setjob(job, "Update failed: Windows Security blocked the new installer and removed it. "
+                      "Hearth is still on your current version. New releases are sometimes flagged by mistake "
+                      "for a few hours – try again later, or see Windows Security > Protection history.",
+                 done=True, err=True)
     except Exception as e:
         P.fail(job, "Update failed", e)
