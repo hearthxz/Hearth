@@ -7,7 +7,7 @@ change your skin, and host a server for the same pack on your own PC.
 Run:   python hearth.py
 Needs: Python 3.9+. Optional: `pip install pywebview` for a native window.
 """
-import base64, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
+import base64, hmac, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -20,6 +20,14 @@ import manage
 from common import APP, HOME, PACKS, SKINS, cfg
 
 SLUG_RE = P.SLUG_RE
+# Per-run secret for the local API. Only the page Hearth itself serves at "/" knows it, so another
+# website open in a browser can't drive the API (CSRF), even though it can reach 127.0.0.1.
+API_TOKEN = secrets.token_urlsafe(32)
+PLAY_ONCE = []                     # slug from a --play desktop shortcut; the UI may auto-launch it once
+UI_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+          "img-src 'self' https: data: blob:; media-src 'self' blob: data:; font-src 'self' data:; "
+          "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+          "frame-ancestors 'none'")
 
 
 def asset(name):
@@ -432,12 +440,30 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if cache:
             self.send_header("Cache-Control", "max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        if ctype.startswith("text/html"):
+            self.send_header("Content-Security-Policy", UI_CSP)
+            self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 
     def host_ok(self):
         p = self.server.server_port
         return self.headers.get("Host", "") in (f"127.0.0.1:{p}", f"localhost:{p}")
+
+    def origin_ok(self):
+        """Browsers send Origin on cross-site requests: it must be Hearth's own page (or absent)."""
+        o = self.headers.get("Origin")
+        p = self.server.server_port
+        return o is None or o in (f"http://127.0.0.1:{p}", f"http://localhost:{p}")
+
+    def post_ok(self):
+        """Every state-changing request needs the right Host, Origin and the per-run token."""
+        return (self.host_ok() and self.origin_ok()
+                and hmac.compare_digest(self.headers.get("X-Hearth-Token", ""), API_TOKEN))
 
     def do_GET(self):
         if not self.host_ok():
@@ -446,7 +472,16 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
             if u.path == "/":
-                return self.reply(asset("ui.html").read_bytes(), ctype="text/html; charset=utf-8")
+                if "play" in q:              # ?play= only works once, for the --play shortcut Hearth was started with
+                    if not PLAY_ONCE or q["play"] != PLAY_ONCE[0]:
+                        self.send_response(302)
+                        self.send_header("Location", "/")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    PLAY_ONCE.clear()
+                return self.reply(asset("ui.html").read_bytes().replace(b"@@HEARTH_TOKEN@@", API_TOKEN.encode()),
+                                  ctype="text/html; charset=utf-8")
             if u.path == "/icon.png":
                 return self.reply(asset("icon.png").read_bytes(), ctype="image/png", cache=True)
             if "slug" in q and not SLUG_RE.match(q["slug"]):
@@ -563,6 +598,8 @@ class H(BaseHTTPRequestHandler):
         self.reply({"error": "not found"}, 404)
 
     def do_POST(self):
+        if not self.post_ok():
+            return self.reply({"error": "forbidden"}, 403)
         if self.path == "/api/import":
             if not self.host_ok() or self.headers.get("X-Hearth") != "1":
                 return self.reply({"error": "forbidden"}, 403)
@@ -616,7 +653,15 @@ class H(BaseHTTPRequestHandler):
                 return self.reply({"error": str(e)}, 400)
         if not self.host_ok() or "application/json" not in self.headers.get("Content-Type", ""):
             return self.reply({"error": "forbidden"}, 403)
-        b = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        if n < 0 or n > 20_000_000:
+            return self.reply({"error": "That request is too large."}, 413)
+        try:
+            b = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            return self.reply({"error": "bad request"}, 400)
+        if not isinstance(b, dict):
+            return self.reply({"error": "bad request"}, 400)
         slug = b.get("slug", "")
         if slug and not SLUG_RE.match(slug):
             return self.reply({"error": "bad slug"}, 400)
@@ -922,6 +967,7 @@ def _main():
         try:
             s = sys.argv[sys.argv.index("--play") + 1]
             if SLUG_RE.match(s):
+                PLAY_ONCE.append(s)
                 url += f"/?play={s}"
         except IndexError:
             pass

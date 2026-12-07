@@ -65,7 +65,10 @@ def install_java(major, report):
             with tarfile.open(arc) as t:
                 for m in t.getmembers():
                     safe_path(dest, m.name)
-                t.extractall(dest)
+                try:
+                    t.extractall(dest, filter="data")     # no links or device files outside dest
+                except TypeError:                         # Python without extraction filters
+                    t.extractall(dest)
     finally:
         arc.unlink(missing_ok=True)
     exe = java_exe(dest)

@@ -59,7 +59,11 @@ def do_update():
             return
         if not _host_ok(info["url"]):
             raise RuntimeError("The update isn't hosted where Hearth expects it.")
-        dest = HOME / "tmp" / f"HearthSetup-{info['latest']}.exe"
+        if not info.get("sha_url") or not _host_ok(info["sha_url"]):
+            raise RuntimeError("This release has no checksum file, so Hearth won't install it. "
+                               "Download it from the website instead.")
+        ver = re.sub(r"[^0-9A-Za-z.+-]", "", info["latest"])[:32] or "new"
+        dest = HOME / "tmp" / f"HearthSetup-{ver}.exe"
         label = f"Hearth {info['latest']}"
         P.setjob(job, f"Downloading {label}", progress=0.0)
         download(info["url"], dest, progress=lambda d, t: P.setjob(
@@ -73,11 +77,10 @@ def do_update():
             raise
         if len(data) < 1_000_000 or data[:2] != b"MZ":
             raise RuntimeError("The downloaded file doesn't look like the Hearth installer.")
-        if info.get("sha_url") and _host_ok(info["sha_url"]):
-            want = http(info["sha_url"], raw=True).decode(errors="replace").split()[0].lower()
-            if want != hashlib.sha256(data).hexdigest():
-                dest.unlink(missing_ok=True)
-                raise RuntimeError("The download is corrupted (checksum mismatch). Nothing was installed.")
+        want = (http(info["sha_url"], raw=True).decode(errors="replace").split() or [""])[0].lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", want) or want != hashlib.sha256(data).hexdigest():
+            dest.unlink(missing_ok=True)
+            raise RuntimeError("The download is corrupted (checksum mismatch). Nothing was installed.")
         P.setjob(job, "Starting the installer – Hearth will restart", done=True)
         try:
             subprocess.Popen([str(dest), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],

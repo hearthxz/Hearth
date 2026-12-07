@@ -501,7 +501,7 @@ def install_modrinth(pid, job, version_id=None):
 def cf_nokey_fetch(project_id, file_id, mods_dir):
     """Download a CurseForge mod file by id without an API key. Returns the file name."""
     url = f"https://www.curseforge.com/api/v1/mods/{int(project_id)}/files/{int(file_id)}/download"
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120, context=SSL_CTX) as r:
+    with common._open(urllib.request.Request(url, headers=UA), 120) as r:
         name = urllib.parse.unquote(Path(urllib.parse.urlparse(r.geturl()).path).name)
         cd = r.headers.get("Content-Disposition") or ""
         m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)', cd)

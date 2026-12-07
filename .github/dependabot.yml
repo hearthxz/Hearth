@@ -1,0 +1,10 @@
+# Weekly checks for outdated / vulnerable GitHub Actions and Python build tools.
+# Dependabot only opens pull requests; nothing is merged or released by itself.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: pip
+    directory: /Hearth
+    schedule: { interval: weekly }

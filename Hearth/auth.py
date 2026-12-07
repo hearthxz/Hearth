@@ -259,6 +259,7 @@ def texture(url):
     u = urllib.parse.urlparse(url)
     if u.hostname != TEX_HOST or u.scheme not in ("http", "https"):
         raise ValueError("only Minecraft textures can be loaded")
+    url = urllib.parse.urlunparse(u._replace(scheme="https"))      # Mojang hands out http:// links: fetch over TLS
     SKINS.mkdir(parents=True, exist_ok=True)
     f = SKINS / ("tex-" + re.sub(r"\W", "", u.path) + ".png")
     if not f.exists():

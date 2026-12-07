@@ -1,0 +1,16 @@
+# Python caches
+__pycache__/
+*.py[cod]
+# Build output (CI builds releases from source; never commit binaries)
+Hearth/build/
+Hearth/dist/
+Hearth/installer-out/
+Hearth/notes.md
+# Local secrets and machine files
+.env
+.env.*
+*.key
+*.pfx
+*.p12
+.wrangler/
+node_modules/

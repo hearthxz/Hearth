@@ -38,8 +38,12 @@ if not re.search(r"\w+/\w+", open("assets/release.json").read().replace("OWNER/R
     sys.exit("Run: py set-repo.py YourName/hearth   first.")
 
 print(f"Publishing Hearth {ver} ...")
-git("add", "-A")
-if git("status", "--porcelain"):
+git("add", "-u")                   # only files Git already tracks: never sweeps in keys, logs or build output
+new = git("ls-files", "--others", "--exclude-standard")
+if new:
+    print("Not included (new, untracked files - add them with git yourself if they belong in the release):")
+    print("  " + new.replace(chr(10), chr(10) + "  "))
+if git("diff", "--cached", "--name-only"):
     git("commit", "-m", f"Hearth {ver}")
 print("Syncing with GitHub ...")
 git("pull", "--no-rebase", "--no-edit", "origin", branch)   # brings in anything changed on github.com

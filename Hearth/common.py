@@ -26,6 +26,44 @@ def make_ssl_context():
 
 
 SSL_CTX = make_ssl_context()
+SECRET_HEADERS = ("x-api-key", "authorization")
+
+
+def _host(url):
+    return (urllib.parse.urlsplit(url).hostname or "").lower()
+
+
+def require_https(url):
+    """Hearth only talks to the internet over HTTPS: no plain http://, file:// or ftp:// URLs,
+    even when a modpack file lists one."""
+    if urllib.parse.urlsplit(str(url)).scheme.lower() != "https":
+        raise ValueError("Refused a non-HTTPS download: " + str(url)[:120])
+    return url
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only to https, and drop API keys / bearer tokens when the host changes,
+    so a redirect can never hand the CurseForge key or a Minecraft token to another site."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).scheme.lower() != "https":
+            raise urllib.error.HTTPError(newurl, code, "redirect to a non-HTTPS address was refused", headers, fp)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and _host(newurl) != _host(req.full_url):
+            for k in list(new.headers):
+                if k.lower() in SECRET_HEADERS:
+                    del new.headers[k]
+            for k in list(new.unredirected_hdrs):
+                if k.lower() in SECRET_HEADERS:
+                    del new.unredirected_hdrs[k]
+        return new
+
+
+_opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=SSL_CTX), _SafeRedirect)
+
+
+def _open(req, timeout):
+    require_https(req.full_url)
+    return _opener.open(req, timeout=timeout)
 
 
 class HttpError(Exception):
@@ -109,7 +147,8 @@ def register_cleanup(path):
 
 def cdn_headers(url):
     """CurseForge's CDN now wants the API key on downloads."""
-    if "forgecdn.net" in url:
+    h = _host(url)
+    if urllib.parse.urlsplit(url).scheme == "https" and (h == "forgecdn.net" or h.endswith(".forgecdn.net")):
         k = re.sub(r"\s+", "", os.environ.get("CF_API_KEY") or cfg().get("cf_key", ""))
         if k:
             return {"x-api-key": k}
@@ -132,7 +171,7 @@ def http(url, data=None, headers=None, raw=False, form=None, method=None, timeou
         h["Content-Type"] = "application/json"
     req = urllib.request.Request(url, body, h, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as r:
+        with _open(req, timeout) as r:
             b = r.read()
     except urllib.error.HTTPError as e:
         raise HttpError(e.code, e.read().decode("utf-8", "replace")) from None
@@ -156,7 +195,7 @@ def download(url, dest, sha1=None, progress=None):
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **cdn_headers(url)}), timeout=120, context=SSL_CTX) as r, \
+        with _open(urllib.request.Request(url, headers={**UA, **cdn_headers(url)}), 120) as r, \
                 open(tmp, "wb") as f:
             total, done = int(r.headers.get("Content-Length") or 0), 0
             while True:

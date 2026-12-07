@@ -1,5 +1,6 @@
 <!doctype html><meta charset=utf-8><title>Hearth</title>
 <meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=hearth-token content="@@HEARTH_TOKEN@@">
 <style>
 /* ================= Hearth 3 design system =================
    Surfaces s1 < s2 < s3, one accent (--ac) with a lighter partner (--ac2), green = play / ok, red = danger.
@@ -390,6 +391,8 @@ for(const m of ['replaceChildren','append']){const o=Element.prototype[m];Elemen
 function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.innerHTML=IC[n]||'';return s}
 /* el(): handlers are wrapped so a handler's return value can never cancel the event */
 const el=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){const v=a[x];if(x.startsWith('on'))e[x]=function(ev){v.call(this,ev)};else if(x==='class')e.className=v;else if(x==='value')e.value=v;else if(v!==false&&v!=null)e.setAttribute(x,v===true?'':v)}k.flat(9).forEach(c=>c!=null&&c!==false&&e.append(c));return e};
+/* every POST carries the per-run token Hearth put in this page (blocks other websites from driving the API) */
+{const tk=(document.querySelector('meta[name=hearth-token]')||{}).content||'',f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(o&&String(o.method||'').toUpperCase()==='POST'){const h=new Headers(o.headers||{});h.set('X-Hearth-Token',tk);o={...o,headers:h}}return f0(u,o)}}
 const gj=u=>fetch(u).then(r=>r.json());
 let S={packs:[],jobs:[],settings:{},accounts:{accounts:[]},login:{status:'idle'},ram_total:8,ram_rec:2},route={page:'home'},javaLoaded=false;
 const post=(u,b,quiet)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(j=>{if(j.error&&!quiet)toast(j.error,1);return j},e=>{toast('Hearth didn’t answer – try again.',1);return{error:String(e)}}).finally(()=>poll());
