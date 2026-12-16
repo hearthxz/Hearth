@@ -88,46 +88,45 @@ html.sheet #rail{display:none}
 html.sheet #view{animation:sheetin .22s cubic-bezier(.2,.8,.2,1)}@keyframes sheetin{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
 /* Home: a stage for one instance + a dock to switch between them */
-.hhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}.hhead h1{font-size:20px}.hhead p{margin:2px 0 0;color:var(--mut)}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}.hhead p{margin:2px 0 0;color:var(--mut)}
 .stage{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--ln);background:color-mix(in srgb,var(--cc,var(--ac)) 16%,var(--s1));min-height:330px;display:flex;flex-direction:column;justify-content:flex-end;padding:30px 34px}
 .stage .art{position:absolute;right:-30px;top:50%;width:360px;height:360px;transform:translateY(-50%) rotate(-8deg);border-radius:60px;background:var(--cc) center/cover;opacity:.9;box-shadow:0 30px 80px #0008;image-rendering:pixelated;display:grid;place-items:center;font-size:150px;font-weight:800;color:#fff8}
 .stage .shade{position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--cc,var(--ac)) 10%,var(--s1)) 40%,transparent 80%)}
 .stage .in{position:relative;max-width:620px}
-.stage .kick{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:650}
+.stage .kick{font-size:13px;color:var(--mut);font-weight:600}
 .stage .nm{font-size:42px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:6px 0 10px}
 .stage .ln{color:var(--mut);font-size:14px}
 .stage .acts{margin-top:22px}.stage .btn.big{padding:13px 30px;font-size:16px}
-.stats{display:flex;gap:26px;margin-top:22px;flex-wrap:wrap}.stats div{display:flex;flex-direction:column}.stats b{font-size:18px;font-variant-numeric:tabular-nums}.stats span{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em}
+.stats{display:flex;gap:26px;margin-top:22px;flex-wrap:wrap}.stats div{display:flex;flex-direction:column}.stats b{font-size:18px;font-variant-numeric:tabular-nums}.stats span{font-size:12.5px;color:var(--mut)}.stats span::first-letter{text-transform:uppercase}
 .dock{display:flex;gap:12px;overflow-x:auto;padding:16px 2px 8px;scrollbar-width:thin}
 .dk{flex:none;width:118px;border:1px solid var(--ln);background:var(--s1);border-radius:16px;padding:12px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;transition:transform .15s,border-color .15s;position:relative}
 .dk:hover{transform:translateY(-3px);border-color:var(--ln2)}.dk.on{border-color:var(--cc);box-shadow:0 0 0 1px var(--cc) inset}
-.dk .n{font-size:12.5px;font-weight:600;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk .s{font-size:11px;color:var(--mut);margin-top:-6px}
+.dk .n{font-size:12.5px;font-weight:600;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dk .s{font-size:11px;color:var(--mut);margin-top:-6px;width:100%}
 .dk .dot{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--gr)}
-.dk.add{border-style:dashed;color:var(--mut);justify-content:center}.dk.add:hover{color:var(--fg);border-color:var(--ac)}
+.dk.add{min-height:0;border-style:dashed;color:var(--mut);justify-content:center}.dk.add:hover{color:var(--fg);border-color:var(--ac)}
 .hcols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--gap);margin-top:18px;align-items:start}
 @media(max-width:1000px){.hcols{grid-template-columns:minmax(0,1fr)}.stage .art{opacity:.35}}
 
 /* instance page: banner on top, tabs down the side, info panel under the tabs */
 .ilay{display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px;align-items:start;margin-top:20px}
-.vtabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.vtabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .vtabs button{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--mut);padding:9px 12px;border-radius:10px;cursor:pointer;text-align:left;font-size:13.5px;position:relative}
 .vtabs button:hover{background:var(--s2);color:var(--fg)}.vtabs button.on{background:var(--s3);color:var(--fg);font-weight:600}
-.vtabs button.on::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--cc,var(--ac))}
 .vtabs .cnt{margin-left:auto;font-size:11px;background:var(--s3);border-radius:9px;padding:0 7px}.vtabs .cnt.w{background:color-mix(in srgb,var(--ac) 22%,transparent);color:var(--ac2)}
 .vtabs .dotl{margin-left:auto}
-.iside{margin-top:14px;border:1px solid var(--ln);border-radius:14px;padding:12px 14px;display:grid;gap:10px;background:var(--s1)}
-.iside div{display:flex;flex-direction:column}.iside span{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em}.iside b{font-size:14px;font-variant-numeric:tabular-nums}
+.iside{margin:14px 12px 0;padding-top:14px;border-top:1px solid var(--ln);display:grid;gap:10px}
+.iside div{display:flex;flex-direction:column}.iside span{font-size:12px;color:var(--mut)}.iside b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.ilay{grid-template-columns:minmax(0,1fr)}.vtabs{flex-direction:row;overflow-x:auto;overflow-y:hidden;position:static;max-height:none}.iside{display:none}}
 
 /* browse pages (Library, Discover): filters on the left, results on the right */
 .blay{display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;align-items:start}
-.fpan{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px 2px;scrollbar-width:thin}
-.fpan .fl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:650;margin:16px 4px 6px}.fpan .fl:first-child{margin-top:0}
+.fpan{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px 2px;scrollbar-width:none}
+.fpan .fl{font-size:12.5px;color:var(--mut);font-weight:600;margin:14px 2px 5px}.fpan .fl:first-child{margin-top:0}
 .fpan input,.fpan select{width:100%}
 .fpan .fb{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--mut);padding:7px 10px;border-radius:9px;cursor:pointer;text-align:left;font-size:13.5px}
 .fpan .fb:hover{background:var(--s2);color:var(--fg)}.fpan .fb.on{background:var(--s3);color:var(--fg);font-weight:600}.fpan .fb .mut{margin-left:auto}
 .fpan .seg{width:100%}.fpan .seg button{flex:1}
-.btop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}.btop h1{font-size:22px}.btop p{margin:2px 0 0;color:var(--mut)}
+.btop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}.btop p{margin:2px 0 0;color:var(--mut)}
 @media(max-width:900px){.blay{grid-template-columns:minmax(0,1fr)}.fpan{position:static;max-height:none;overflow:visible}}
 
 /* ---------------- main ---------------- */
@@ -138,7 +137,7 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}/* min-h
 h1{margin:0;font-size:24px;letter-spacing:-.4px;font-weight:700}h2{margin:0 0 4px;font-size:16px;font-weight:650}h3{margin:0 0 8px;font-size:14px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}.top p{margin:4px 0 0;color:var(--mut)}
 .mut{color:var(--mut);font-size:12.5px}.nm{font-weight:600}.grow{flex:1;min-width:0}
-.sub{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:20px 0 10px;font-weight:650}.sub:first-child{margin-top:0}
+.sub{font-size:13px;color:var(--mut);margin:20px 0 10px;font-weight:600}.sub:first-child{margin-top:0}
 .ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
@@ -146,6 +145,7 @@ h1{margin:0;font-size:24px;letter-spacing:-.4px;font-weight:700}h2{margin:0 0 4p
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;border:1px solid var(--ln);background:var(--s2);padding:8px 14px;cursor:pointer;transition:background .12s,border-color .12s,transform .08s;white-space:nowrap;font-weight:500}
 .btn:hover{border-color:var(--ln2);background:var(--s3)}.btn[disabled]{opacity:.5;cursor:default;pointer-events:none}
 .btn.p{background:var(--ac);color:var(--on-ac);font-weight:650;border-color:transparent}.btn.p:hover{filter:brightness(1.08)}
+.btn.pq:hover,.card.hv:hover .btn.pq{background:var(--ac);color:var(--on-ac);border-color:transparent}/* quiet until you point at it, so a full page of Install buttons stays calm */
 .btn.g{background:var(--gr2);color:#fff;font-weight:650;border-color:transparent}.btn.g:hover{filter:brightness(1.08)}
 .btn.d:hover{border-color:var(--bad);color:var(--bad)}.btn.dd{background:color-mix(in srgb,var(--bad) 14%,var(--s2));color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .btn.gh{background:none;border-color:transparent}.btn.gh:hover{background:var(--s2)}
@@ -154,7 +154,9 @@ h1{margin:0;font-size:24px;letter-spacing:-.4px;font-weight:700}h2{margin:0 0 4p
 .btn:active{transform:scale(.97)}
 input[type=text],input[type=password],input[type=number],input[type=search],input:not([type]),select,textarea{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;outline:0;transition:border-color .12s;max-width:100%}
 input:focus,select:focus,textarea:focus{border-color:var(--ac)}textarea{width:100%;resize:vertical}
-input[type=range]{accent-color:var(--ac);width:100%;margin:8px 0 4px}input[type=checkbox]{accent-color:var(--ac)}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:18px;overflow:hidden;cursor:pointer;width:100%;margin:6px 0 2px}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ac);border-image:linear-gradient(90deg,var(--ac) 50%,var(--sw) 0) 0 1/calc(50% - 2px) 100vw/0 100vw}/* the border image draws the 4px track: filled left of the thumb, plain right of it */
+input[type=range]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:8px}input[type=checkbox]{accent-color:var(--ac)}
 input[type=number]{width:110px}
 .seg{display:inline-flex;background:var(--s2);border:1px solid var(--ln);border-radius:11px;padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:none;color:var(--mut);padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}.seg button:hover{color:var(--fg)}.seg button.on{background:var(--s3);color:var(--fg);box-shadow:0 1px 4px #0004}
@@ -205,7 +207,7 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 
 /* instance cards */
 .card.inst{overflow:hidden}
-.card.inst::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:var(--cc)}
+.card.inst{display:flex;flex-direction:column}.card.inst>:last-child{margin-top:auto!important;padding-top:10px}
 .card .star{position:absolute;top:10px;right:10px;border:0;background:none;color:var(--mut);cursor:pointer;padding:4px;border-radius:8px;opacity:0;transition:opacity .12s}
 .card:hover .star,.card .star.on{opacity:1}.card .star.on svg{fill:var(--warn);color:var(--warn)}.star:hover{background:var(--s2)}
 .badge{position:absolute;right:-4px;bottom:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--ac);color:var(--on-ac);font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid var(--s1)}
@@ -225,8 +227,8 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 .dc .ft span{display:inline-flex;gap:4px;align-items:center}.dc .ft svg{width:13px;height:13px}
 
 /* hero (instance + continue) */
-.hero{display:flex;gap:24px;align-items:center;padding:28px 30px;border-radius:20px;border:1px solid var(--ln);background:color-mix(in srgb,var(--cc,var(--ac)) 14%,var(--s1));flex-wrap:wrap;position:relative;overflow:hidden}
-.hero>*{position:relative}.hero .art{position:absolute;right:-40px;top:-60px;width:260px;height:260px;border-radius:50px;background:var(--cc) center/cover;opacity:.16;transform:rotate(-10deg);image-rendering:pixelated;pointer-events:none}
+.hero{display:flex;gap:20px;align-items:center;padding:20px 24px;border-radius:20px;border:1px solid var(--ln);background:color-mix(in srgb,var(--cc,var(--ac)) 14%,var(--s1));flex-wrap:wrap;position:relative;overflow:hidden}
+.hero>*{position:relative}.hero .art{position:absolute;right:-40px;top:-60px;width:260px;height:260px;border-radius:50px;background:var(--cc) center/cover;opacity:.16;transform:rotate(-10deg);image-rendering:pixelated;pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,#000)}
 .hero .nm{font-size:30px;letter-spacing:-.6px;font-weight:800}
 .back{background:none;border:0;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 0 14px}.back:hover{color:var(--fg)}
 .split{position:relative;display:inline-flex}
@@ -239,7 +241,7 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 /* dashboard */
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .tile{background:var(--s1);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;min-width:0}
-.tile .tl{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;display:flex;gap:6px;align-items:center}.tile .tl svg{width:14px;height:14px}
+.tile .tl{color:var(--mut);font-size:12.5px;display:flex;gap:6px;align-items:center}.tile .tl svg{width:14px;height:14px}
 .tile .tv{font-size:25px;font-weight:750;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile .ts{min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile.ok .tv{color:var(--gr)}.tile.warn .tv{color:var(--ac2)}.tile.bad .tv{color:var(--bad)}
@@ -281,14 +283,15 @@ textarea.code{font:12.5px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;m
 .dl .nums{display:flex;gap:12px;color:var(--mut);font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums}
 
 /* settings */
-.slay{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:start}
-.snav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.snav button{display:flex;gap:10px;align-items:center;border:0;background:none;color:var(--mut);padding:8px 10px;border-radius:9px;cursor:pointer;text-align:left}.snav button:hover{background:var(--s2);color:var(--fg)}.snav button.on{background:var(--s3);color:var(--fg)}
-.srow{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--ln)}.srow:first-of-type{border-top:0}
+.slay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
+.snav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.snav button{display:flex;gap:10px;align-items:center;border:0;background:none;color:var(--mut);padding:9px 12px;border-radius:10px;cursor:pointer;text-align:left;font-size:13.5px}.snav button:hover{background:var(--s2);color:var(--fg)}.snav button.on{background:var(--s3);color:var(--fg);font-weight:600}
+.srow{display:flex;gap:16px;align-items:center;padding:14px 0}.srow:not(.hid)~.srow,.srow:not(.hid)~div>.srow{border-top:1px solid var(--ln)}
+.spane>h2{font-size:20px;letter-spacing:-.3px;margin:0 0 2px}.spane>p.mut{margin:0;font-size:13px}.spane>.sec{margin-top:14px;padding:8px 20px}.spane:not(.hid)~.spane{margin-top:26px}.sbody{min-width:0}
 .srow .grow>b{display:block;font-weight:600}.srow .grow>.mut{margin-top:2px}
 label.srow{cursor:pointer}
 .srow.col{flex-direction:column;align-items:stretch}
-.sec.hid,.srow.hid{display:none}
+.hid{display:none!important}
 html.sheet .snav{top:70px}
 @media(max-width:900px){.slay{grid-template-columns:minmax(0,1fr)}.snav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none;overflow:visible}}
 
@@ -301,7 +304,7 @@ html.sheet .snav{top:70px}
 .prose a{color:var(--ac2);cursor:pointer;text-decoration:underline}.prose ul,.prose ol{padding-left:24px}.prose details{border:1px solid var(--ln);border-radius:10px;padding:8px 12px;margin:8px 0}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal figure{margin:0;cursor:zoom-in}.gal img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--ln);transition:transform .15s}.gal img:hover{transform:scale(1.02)}.gal figcaption{font-size:12px;color:var(--mut);margin-top:4px}
 .lb{position:fixed;inset:0;z-index:80;background:#000d;display:grid;place-items:center;cursor:zoom-out;animation:fade .15s}.lb img{max-width:92vw;max-height:90vh;border-radius:12px}
-.kv{display:grid;gap:12px}.kv .k{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600;margin-bottom:4px}.tags{display:flex;gap:6px;flex-wrap:wrap}.tags .chip{margin:0}
+.kv{display:grid;gap:12px}.kv .k{font-size:12.5px;color:var(--mut);font-weight:600;margin-bottom:4px}.tags{display:flex;gap:6px;flex-wrap:wrap}.tags .chip{margin:0}
 .vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--ln)}.vrow:first-child{border-top:0}
 .more{display:flex;gap:10px;align-items:center;justify-content:center;padding:22px;color:var(--mut);cursor:pointer}
 .dz{display:flex;gap:14px;align-items:center;padding:14px 18px;border:2px dashed var(--ln2);border-radius:14px;cursor:pointer;margin:0 0 16px;transition:border-color .12s,background .12s}.dz:hover,.dz.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,transparent)}.dz svg{width:24px;height:24px;color:var(--ac2)}
@@ -737,7 +740,7 @@ function openPalette(){if(document.querySelector('.ck'))return;
     if(p.loader!=='vanilla')all.push({t:'Mods – '+p.name,s:'Manage mods',ic:'box',run:()=>go('instance',{slug:p.slug,tab:'mods'})});
     if(p.server_ready)all.push({t:(p.running?'Stop server – ':'Start server – ')+p.name,s:'Server',ic:'servers',run:()=>post(p.running?'/api/server/stop':'/api/server/start',{slug:p.slug})})});
   all.push({t:'New instance',s:'Action',ic:'plus',run:newInstance},{t:'Import a modpack',s:'Action',ic:'upload',run:importMenu},{t:'Check mod updates in all instances',s:'Action',ic:'refresh',run:()=>post('/api/updates/check').then(()=>toast('Checking every instance for mod updates…'))},
-    {t:'Check for Hearth updates',s:'Hearth',ic:'dl',run:()=>appUpdate(true)},{t:'Storage and trash',s:'Settings',ic:'hdd',run:()=>{go('settings');setTimeout(()=>$('set-storage')?.scrollIntoView(),60)}});
+    {t:'Check for Hearth updates',s:'Hearth',ic:'dl',run:()=>appUpdate(true)},{t:'Storage and trash',s:'Settings',ic:'hdd',run:()=>goSet('storage')});
   const inp=el('input',{placeholder:'Search instances, pages and actions…'}),list=el('div'),m=el('div',{class:'mask',style:'align-items:flex-start;padding-top:14vh'});let sel=0,cur=[];
   const close=()=>{m.remove();removeEventListener('keydown',key,true)};
   const draw=()=>{const q=inp.value.toLowerCase().split(/\s+/).filter(Boolean);cur=all.filter(x=>q.every(w=>(x.t+' '+x.s).toLowerCase().includes(w))).slice(0,9);sel=Math.min(sel,Math.max(0,cur.length-1));
@@ -786,10 +789,10 @@ function pHome(){const w=$('wrap'),a=acct(),nm=a?a.name:(S.settings.launch_mode=
         cur.loader!=='vanilla'?btn('Mods',()=>go('instance',{slug:cur.slug,tab:'mods'}),'big gh','box'):null,
         btn('',e=>{const r=e.currentTarget.getBoundingClientRect();ctxMenu(r.left,r.bottom+4,instItems(cur))},'big gh ic','dots','More')),
       el('div',{class:'stats'},el('div',{},el('b',{},cur.playtime_s?ptime(cur.playtime_s):'–'),el('span',{},'played')),el('div',{},el('b',{},cur.last_played?when(cur.last_played):'never'),el('span',{},'last session')),
-        cur.loader!=='vanilla'?el('div',{},el('b',{},String(cur.mods)),el('span',{},cur.updates_n?cur.updates_n+' updates':'mods')):null,el('div',{},el('b',{},gb(cur.play_ram_mb)),el('span',{},'memory'))))));
+        cur.loader!=='vanilla'?el('div',{},el('b',{},String(cur.mods)),el('span',{},cur.updates_n?'mods · '+pl(cur.updates_n,'update'):'mods')):null,el('div',{},el('b',{},gb(cur.play_ram_mb)),el('span',{},'memory'))))));
   w.append(el('div',{class:'dock'},recent.map(p=>el('div',{class:'dk'+(p.slug===cur.slug?' on':''),style:'--cc:'+hueOf(p),title:p.name+' – double-click to open',
       onclick:()=>{if(homeSel!==p.slug){homeSel=p.slug;const y=$('view').scrollTop,x=document.querySelector('.dock')?.scrollLeft||0;render(true);$('view').scrollTop=y;const d=document.querySelector('.dock');if(d)d.scrollLeft=x}},ondblclick:()=>go('instance',{slug:p.slug,tab:'overview'}),oncontextmenu:e=>{e.preventDefault();ctxMenu(e.clientX,e.clientY,instItems(p))}},
-      avW(p),el('div',{class:'n'},p.fav?'★ '+p.name:p.name),el('div',{class:'s'},p.mc+' · '+(LN[p.loader]||p.loader)),isBusy(p)||p.running?el('span',{class:'dot'}):null)),
+      avW(p),el('div',{class:'n'},p.fav?'★ '+p.name:p.name),el('div',{class:'s ell'},p.mc+' · '+(LN[p.loader]||p.loader)),isBusy(p)||p.running?el('span',{class:'dot'}):null)),
     el('div',{class:'dk add',onclick:newInstance},icon('plus'),el('div',{class:'n'},'New instance'))));
   const srv=S.packs.filter(p=>p.server_ready),on=srv.filter(p=>p.running),ups=S.packs.filter(p=>p.updates_n),play_=S.packs.filter(isBusy);
   const feed=[];
@@ -872,17 +875,16 @@ const selectOf=(opts,val,on,title)=>{const s=el('select',{title:title||null,onch
 let mcvCache=null;const mcVersions=()=>mcvCache||(mcvCache=gj('/api/mcversions').then(v=>Array.isArray(v)?v:[]).catch(()=>{mcvCache=null;return[]}));
 function pDiscover(){const w=$('wrap');
   const src=el('div',{class:'seg'},[['modrinth','Modrinth'],['curseforge','CurseForge']].map(([k,l])=>el('button',{class:dsrc===k?'on':'',onclick:()=>{dsrc=k;dres=null;render()}},l)));
-  const q=el('input',{type:'search',placeholder:'Search modpacks – leave empty for popular',value:dq,class:'grow',style:'min-width:220px',onkeydown:e=>{if(e.key==='Enter')run(0)}});
+  const q=el('input',{type:'search',placeholder:'Search modpacks',value:dq,class:'grow',style:'min-width:220px',onkeydown:e=>{if(e.key==='Enter')run(0)}});
   const sortSel=selectOf([['popular','Most popular'],['relevance','Best match'],['follows','Most followed'],['updated','Recently updated'],['newest','Newest']],dsort,v=>{dsort=v;run(0)},'Sort');
   const verSel=selectOf([['','Any version']],'',v=>{dmc=v;run(0)},'Minecraft version');
   mcVersions().then(vs=>{verSel.append(...vs.slice(0,45).map(v=>el('option',{value:v.id},v.id)));verSel.value=dmc});
-  const cats=el('div',{style:'display:flex;flex-direction:column;gap:2px'}),drawCats=()=>cats.replaceChildren(...PACK_CATS.map(([k,l])=>el('button',{class:'fb'+(dcat===k?' on':''),onclick:()=>{if(dcat===k)return;dcat=k;drawCats();run(0)}},l)));drawCats();
-  const catSel=dsrc==='modrinth'?cats:null;
+  const catSel=dsrc==='modrinth'?selectOf(PACK_CATS,dcat,v=>{dcat=v;run(0)},'Category'):null;
   const ldSel=selectOf([['','Any loader'],['fabric','Fabric'],['quilt','Quilt'],['forge','Forge'],['neoforge','NeoForge']],dload,v=>{dload=v;run(0)},'Mod loader');
   async function run(off){if(dbusy)return;dbusy=true;dq=q.value;const b=$('res');if(!off&&b)b.replaceChildren(el('div',{class:'grid'},[...Array(6)].map(()=>el('div',{class:'skel',style:'height:220px'}))));
     let r;try{r=await gj(`/api/search?src=${dsrc}&q=${encodeURIComponent(dq)}&offset=${off||0}&sort=${dsort}&mc=${encodeURIComponent(dmc)}&cat=${encodeURIComponent(dcat)}&loader=${dload}`)}catch(e){r={error:'Hearth didn’t answer.'}}finally{dbusy=false}
     const bb=$('res');if(!bb||route.page!=='discover')return;
-    if(r.error){if(dsrc==='curseforge'&&(!S.settings.cf_key_set||/rejected|needs a free/i.test(r.error))){bb.replaceChildren(cfNoKey(()=>run(0),S.settings.cf_key_set?r.error:null));return}bb.replaceChildren(errEl(r.error,()=>run(0)));return}
+    if(r.error){if(dsrc==='curseforge'&&(!S.settings.cf_ready||/rejected|needs a free/i.test(r.error))){bb.replaceChildren(cfNoKey(()=>run(0),S.settings.cf_ready?r.error:null));return}bb.replaceChildren(errEl(r.error,()=>run(0)));return}
     r.hits.forEach(x=>x.src=dsrc);const prev=off?dres.length:0;dres=off?dres.concat(r.hits):r.hits;dtotal=r.hits.length?r.total:dres.length;drawD(prev)}
   pDiscover.run=run;
   q.style.minWidth='0';
@@ -897,7 +899,7 @@ const dcard=(p,have,i)=>el('div',{class:'card hv dc',style:`--i:${i}`,onclick:()
       el('div',{class:'mut clamp',style:'min-height:38px'},p.desc),
       p.cats&&p.cats.length?el('div',{},p.cats.slice(0,3).map(c=>chip(c))):null,
       el('div',{class:'ft'},el('span',{title:'Downloads'},icon('dl'),num(p.downloads)),el('span',{title:'Followers'},icon('heart'),num(p.follows)),p.updated?el('span',{title:'Updated '+p.updated},icon('clock'),since(p.updated)):null,el('span',{class:'grow'}),
-        have.has(p.name)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):btn('Install',e=>{e.stopPropagation();post('/api/install',{src:p.src,id:p.id,icon:p.icon})},'p sm','dl'))));
+        have.has(p.name)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):btn('Install',e=>{e.stopPropagation();post('/api/install',{src:p.src,id:p.id,icon:p.icon})},'sm pq','dl'))));
 function drawD(from){const res=$('res');if(!res||!dres)return;const have=new Set(S.packs.map(p=>p.name));let g=res.querySelector('.grid:not(.skg)');
   if(!g||!from||res.querySelector('.skel')){res.replaceChildren(g=el('div',{class:'grid'}),el('div',{id:'dtail'}));from=0}
   g.append(...dres.slice(from).map((p,i)=>dcard(p,have,i)));
@@ -905,7 +907,7 @@ function drawD(from){const res=$('res');if(!res||!dres)return;const have=new Set
   watchMore('dmore',()=>pDiscover.run(dres.length))}
 
 function cfNoKey(again,err,ctx){const k=el('input',{type:'password',placeholder:'Paste your CurseForge API key',style:'flex:1;min-width:240px'});
-  const save=async()=>{const v=k.value.trim();if(!v)return;const t=await post('/api/cf/test',{key:v});if(t.error)return;const r=await post('/api/settings',{cf_key:v});if(r.error)return;S.settings.cf_key_set=true;toast('CurseForge key works – saved');again()};
+  const save=async()=>{const v=k.value.trim();if(!v)return;const t=await post('/api/cf/test',{key:v});if(t.error)return;const r=await post('/api/settings',{cf_key:v});if(r.error)return;S.settings.cf_key_set=S.settings.cf_ready=true;toast('CurseForge key works – saved');again()};
   k.onkeydown=e=>{if(e.key==='Enter')save()};
   return el('div',{class:'sec'},el('h2',{},err?'CurseForge needs a working key':'Connect CurseForge (free, one time)'),err?el('p',{class:'err'},err):null,
   el('ol',{class:'steps'},el('li',{},'Open ',el('a',{href:'#',onclick:e=>{e.preventDefault();openUrl('https://console.curseforge.com/#/api-keys')}},'console.curseforge.com'),' and sign in (free).'),el('li',{},'Go to ',el('b',{},'API keys'),' and copy the key – it starts with ',el('b',{},'$2a$10$'),'.'),el('li',{},'Paste it here. Hearth tests it and remembers it.')),
@@ -920,7 +922,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   const back=()=>ctx&&ctx.slug?go('instance',{slug:ctx.slug,tab:ctx.tab||'add'}):go('discover');
   w.append(el('button',{class:'back',onclick:back},icon('back'),ctx&&ctx.slug?'Back to '+(pk(ctx.slug)?.name||'instance'):'Discover'),el('div',{id:'dhead'},el('div',{class:'dhead'},el('div',{class:'skel',style:'width:80px;height:80px'}),el('div',{class:'t'},el('div',{class:'skel',style:'height:26px;width:40%;margin-bottom:10px'}),el('div',{class:'skel',style:'height:14px;width:70%'})))));
   let d;try{d=await gj(`/api/detail?src=${src}&id=${encodeURIComponent(id)}&kind=${kind}`)}catch(e){d={error:'Hearth didn’t answer.'}}if(route.page!=='detail'||route.id!==id)return;
-  if(d.error){$('dhead').replaceChildren(errEl(d.error,()=>render()),(/key|rejected/i.test(d.error)?btn('Open Settings',()=>go('settings')):null));return}
+  if(d.error){$('dhead').replaceChildren(errEl(d.error,()=>render()),(/key|rejected/i.test(d.error)?btn('Open Settings',()=>goSet('accounts')):null));return}
   rpcName=d.name||'';rpcAct();
   const inst=ctx&&ctx.slug?pk(ctx.slug):null,pid=src==='curseforge'||d.src==='curseforge'?'cf:'+d.id:d.id;
   const installed=()=>kind==='mod'?(pk(ctx&&ctx.slug)?.added_ids||[]).includes(pid):S.packs.some(p=>p.name===d.name);
@@ -988,8 +990,8 @@ function pInstance(){const p=pk(route.slug);if(!p){go('library');return}heroSig=
     el('div',{class:'ilay',style:'--cc:'+hueOf(p)},el('div',{},el('nav',{class:'vtabs',id:'itabs'}),el('div',{class:'iside',id:'iside'})),el('div',{id:'tb',style:'min-width:0'})));
   hero();crashBox();failBox();drawTabs();tab()}
 function drawTabs(){const p=pk(route.slug),t=$('itabs');if(!p||!t)return;failBox();if(!TABS(p).some(([id])=>id===route.tab))route.tab='overview';
-  const side=$('iside');if(side)side.replaceChildren(...[['Minecraft',p.mc],['Loader',p.loader==='vanilla'?'Vanilla':`${LN[p.loader]||p.loader} ${p.loader_ver||''}`],['Last played',p.last_played?when(p.last_played):'never'],['Time played',(p.playtime_s?ptime(p.playtime_s):'–')+' · '+pl(p.launches||0,'launch')],
-    ['Memory',gb(p.play_ram_mb)],p.loader!=='vanilla'?['Mods',p.mods+(p.updates_n?' · '+pl(p.updates_n,'update'):'')]:null].filter(Boolean).map(([k,v])=>el('div',{},el('span',{},k),el('b',{class:'ell',title:v},v))));
+  const side=$('iside');if(side)side.replaceChildren(...[['Last played',p.last_played?when(p.last_played):'never'],['Time played',(p.playtime_s?ptime(p.playtime_s):'–')+' · '+pl(p.launches||0,'launch')],
+    ['Memory',gb(p.play_ram_mb)]].map(([k,v])=>el('div',{},el('span',{},k),el('b',{class:'ell',title:v},v))));
   t.replaceChildren(...TABS(p).map(([id,l])=>el('button',{class:route.tab===id?'on':'',onclick:async()=>{if(route.tab===id||!(await leaveOk()))return;route.tab=id;route.filter=null;logN=-1;drawTabs();const tb=$('tb');tb.classList.remove('fadein');void tb.offsetWidth;tb.classList.add('fadein');tab()}},icon(TAB_IC[id]||'file'),l,
     id==='mods'&&p.updates_n?el('span',{class:'cnt w',title:'Updates available'},p.updates_n):null,id==='server'&&p.running?el('span',{class:'dotl on'}):null)))}
 function hero(){const p=pk(route.slug),h=$('hero');if(!h||!p)return;
@@ -1012,7 +1014,7 @@ document.addEventListener('click',()=>{if(menuOpen){menuOpen=false;if(route.page
 let crashSig='';
 function crashBox(){const p=pk(route.slug),b=$('crash');if(!b||!p)return;const c=p.crash,sg=c?c.ts+'':'';if(sg===crashSig&&b.childElementCount===(c?1:0))return;crashSig=sg;
   if(!c){b.replaceChildren();return}
-  const fixBtn=f=>({memory:btn('Change memory',()=>{route.tab='settings';drawTabs();tab()},'sm'),java:btn('Java settings',()=>go('settings'),'sm'),health:btn('Check mods',()=>{route.tab='mods';drawTabs();tab()},'sm','wrench'),storage:btn('Storage settings',()=>go('settings'),'sm'),crash:btn('Crash reports',()=>openDir(p.slug,'minecraft/crash-reports'),'sm','folder')})[f]||null;
+  const fixBtn=f=>({memory:btn('Change memory',()=>{route.tab='settings';drawTabs();tab()},'sm'),java:btn('Java settings',()=>goSet('java'),'sm'),health:btn('Check mods',()=>{route.tab='mods';drawTabs();tab()},'sm','wrench'),storage:btn('Storage settings',()=>goSet('storage'),'sm'),crash:btn('Crash reports',()=>openDir(p.slug,'minecraft/crash-reports'),'sm','folder')})[f]||null;
   b.replaceChildren(el('div',{class:'banner e'},icon('alert'),el('div',{class:'grow'},el('div',{class:'nm'},'Minecraft closed unexpectedly '+when(c.ts)+(c.code!=null?` (exit code ${c.code})`:'')),
     c.reasons.length?c.reasons.map(r=>el('div',{style:'margin-top:8px'},el('div',{style:'font-weight:600'},r.title),el('div',{class:'mut'},r.detail),r.fix?el('div',{style:'margin-top:6px'},fixBtn(r.fix)):null)):el('div',{class:'mut',style:'margin-top:4px'},'Hearth couldn’t tell why. The game log on the Overview tab and the crash-reports folder have the details.'),
     el('div',{class:'acts',style:'margin-top:10px'},btn('Open logs',()=>openDir(p.slug,'minecraft/logs'),'sm gh','folder'))),
@@ -1102,7 +1104,7 @@ async function tMods(p,side,host){const box=host||$('tb');
         const row=el('div',{class:'mrow'+(m.enabled?'':' off')},cb,modIcon(m),el('div',{class:'grow'},el('div',{class:'nm ell'},m.name),
             el('div',{class:'meta'},m.version?el('span',{class:'mut'},m.version):null,el('span',{class:'mut ell',style:'max-width:320px'},m.file),m.env==='client'?chip('client only'):m.env==='server'?chip('server only'):null,
               iss.length?chip(iss.length+' problem'+(iss.length>1?'s':''),iss.some(i=>i.level==='error')?'r':'y','alert'):null)),
-          up?btn('Update',()=>post('/api/mods/update',{slug:p.slug,only:[m.file]}),'sm p','dl','New version: '+up):null,
+          up?btn('Update',()=>post('/api/mods/update',{slug:p.slug,only:[m.file]}),'sm pq','dl','New version: '+up):null,
           el('span',{class:'mut',style:'width:64px;text-align:right'},fsz(m.size)),
           side==='client'&&p.server_ready?(m.on_server?chip('On server','g'):btn('→ Server',()=>post('/api/mod/toserver',{slug:p.slug,name:m.file}).then(load),'sm',null,'Copy to the server')):null,
           sw,btn('',async()=>{const r=await post('/api/mod/delete',{slug:p.slug,side,name:m.file});if(r.error)return;undoToast('Deleted '+m.name,r.trash);load()},'sm d ic gh','trash','Delete (undo possible)'));rows.set(m.file,{sg,row,cb});return row}):el('p',{class:'mut',style:'padding:14px 4px;margin:0'},'No mods match this filter.')));drawSel()}
@@ -1135,17 +1137,17 @@ function tAdd(p){
   const drop=mtype==='mod'?el('div',{class:'dz',onclick:()=>addJarsPicker(p),ondragover:e=>{e.preventDefault();drop.classList.add('on')},ondragleave:()=>drop.classList.remove('on'),ondrop:e=>{e.preventDefault();drop.classList.remove('on');const fs=[...e.dataTransfer.files].filter(f=>f.name.toLowerCase().endsWith('.jar'));fs.length?addJars(p,fs):toast('Drop .jar mod files here.',1)}},icon('upload'),el('div',{},el('b',{},'Add .jar files'),el('div',{class:'mut'},'Downloaded a mod yourself? Drop it here or click to pick it.'))):
     el('div',{class:'acts',style:'margin:0 0 14px'},btn('Open '+what+' folder',()=>openDir(p.slug,mtype==='shader'?'minecraft/shaderpacks':'minecraft/resourcepacks'),'sm','folder'),mtype==='shader'?el('span',{class:'mut'},'Shaders need Iris (Fabric/Quilt) or Oculus (Forge) – install it as a mod first.'):null);
   $('tb').append(el('div',{class:'bar'},typeSeg,src),el('div',{class:'bar'},q,btn('Search',()=>run(0),'p','search')),el('div',{class:'bar',style:'margin-top:-4px'},sortSel,catSel,envSel),drop,
-    el('p',{class:'mut',style:'margin:0 0 12px'},mtype!=='mod'?'Installed into this instance only.':msrc==='curseforge'?'CurseForge mods install together with the mods they require. This needs your free CurseForge key.':'Mods install together with the mods they require.'),el('div',{id:'mr'}));
+    el('p',{class:'mut',style:'margin:0 0 12px'},mtype!=='mod'?'Installed into this instance only.':msrc==='curseforge'?'CurseForge mods install together with the mods they require.':'Mods install together with the mods they require.'),el('div',{id:'mr'}));
   let busy=false;async function run(off){if(busy)return;busy=true;mquery=q.value;moff=off;const b=$('mr');if(!off)b.replaceChildren(el('div',{class:'card ml'},[...Array(5)].map(()=>el('div',{class:'mrow'},el('div',{class:'skel',style:'width:40px;height:40px'}),el('div',{class:'grow'},el('div',{class:'skel',style:'height:14px;width:40%;margin-bottom:6px'}),el('div',{class:'skel',style:'height:12px;width:70%'}))))));
     let r;try{r=await gj(`/api/modsearch?slug=${p.slug}&src=${msrc}&q=${encodeURIComponent(mquery)}&offset=${off}&sort=${msort}&cat=${encodeURIComponent(mcat)}&env=${menv}&type=${mtype}`)}catch(e){r={error:'Hearth didn’t answer.'}}finally{busy=false}
     if(!$('mr'))return;
-    if(r.error){if(msrc==='curseforge'&&(!S.settings.cf_key_set||/rejected|needs a free/i.test(r.error))){$('mr').replaceChildren(cfNoKey(()=>run(0),S.settings.cf_key_set?r.error:null,'mods'));return}$('mr').replaceChildren(errEl(r.error,()=>run(0)));return}
+    if(r.error){if(msrc==='curseforge'&&(!S.settings.cf_ready||/rejected|needs a free/i.test(r.error))){$('mr').replaceChildren(cfNoKey(()=>run(0),S.settings.cf_ready?r.error:null,'mods'));return}$('mr').replaceChildren(errEl(r.error,()=>run(0)));return}
     mres=off?mres.concat(r.hits):r.hits;mtotal=r.hits.length?r.total:mres.length;mkey=[p.slug,msrc,mtype,mquery,msort,mcat,menv].join('|');show()}
   function show(){const b=$('mr');if(!b)return;const cur=pk(route.slug),have=new Set(cur.added_ids||[]);
     b.replaceChildren(mres.length?el('div',{class:'card ml'},mres.map(m=>el('div',{class:'mrow'},avatar({name:m.name,icon:m.icon},'sm'),
       el('div',{class:'grow',style:'cursor:pointer',title:'Details and versions',onclick:()=>openDetail(msrc,m.id,'mod',{slug:p.slug,tab:'add'})},el('div',{class:'nm'},m.name,m.author?el('span',{class:'mut',style:'font-weight:400'},' by '+m.author):null),el('div',{class:'mut clamp'},m.desc),
         el('div',{class:'meta'},el('span',{class:'mut'},num(m.downloads)+' downloads'),m.server==='unsupported'?chip('client only'):m.client==='unsupported'?chip('server only'):null,m.blocked?chip('download on curseforge.com','y'):null,(m.cats||[]).filter(c=>!LN[c]).slice(0,2).map(c=>chip(c)))),
-      have.has(m.id)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):m.blocked?el('button',{class:'btn sm',disabled:true,title:'The author only allows downloads on curseforge.com – download the .jar and add it above'},'Manual'):btn('Install',()=>{post('/api/mod/install',{slug:p.slug,id:m.id,title:m.name,icon:m.icon})},'p sm','dl')))):emptyEl('search','Nothing found',`No ${what} for Minecraft ${p.mc}`+(mtype==='mod'?` on ${LN[p.loader]}`:'')+' match this search.'),
+      have.has(m.id)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):m.blocked?el('button',{class:'btn sm',disabled:true,title:'The author only allows downloads on curseforge.com – download the .jar and add it above'},'Manual'):btn('Install',()=>{post('/api/mod/install',{slug:p.slug,id:m.id,title:m.name,icon:m.icon})},'sm pq','dl')))):emptyEl('search','Nothing found',`No ${what} for Minecraft ${p.mc}`+(mtype==='mod'?` on ${LN[p.loader]}`:'')+' match this search.'),
       mres.length&&mres.length<mtotal?el('div',{id:'mmore',class:'more',onclick:()=>run(mres.length)},el('span',{class:'spin'}),'Loading more…'):null);watchMore('mmore',()=>run(mres.length))}
   tAdd.show=show;
   mres.length&&mkey===[p.slug,msrc,mtype,q.value,msort,mcat,menv].join('|')?show():run(0)}
@@ -1203,7 +1205,7 @@ function tServer(p){
   ({overview:sOver,console:sCons,properties:sProps,resources:sRes}[ssub]||sOver)(p)}
 /* why the server stopped, and what to do about it */
 function srvBox(p){const b=$('scrash');if(!b)return;const c=!p.running&&p.server_crash;
-  const sub=k=>()=>{ssub=k;tab()},fix=f=>({clientmods:btn('Find and turn off',()=>post('/api/server/fixmods',{slug:p.slug}),'sm p','wrench'),port:btn('Change the port',sub('properties'),'sm'),memory_server:btn('Change memory',sub('resources'),'sm'),health:btn('Check server mods',sub('mods'),'sm','wrench'),java:btn('Java settings',()=>go('settings'),'sm')})[f]||null;
+  const sub=k=>()=>{ssub=k;tab()},fix=f=>({clientmods:btn('Find and turn off',()=>post('/api/server/fixmods',{slug:p.slug}),'sm p','wrench'),port:btn('Change the port',sub('properties'),'sm'),memory_server:btn('Change memory',sub('resources'),'sm'),health:btn('Check server mods',sub('mods'),'sm','wrench'),java:btn('Java settings',()=>goSet('java'),'sm')})[f]||null;
   b.replaceChildren(c?el('div',{class:'banner e'},icon('alert'),el('div',{class:'grow'},el('div',{class:'nm'},'The server stopped by itself '+when(c.ts)+(c.code!=null?` (exit code ${c.code})`:'')),
       c.reasons.length?c.reasons.map(r=>el('div',{style:'margin-top:8px'},el('div',{style:'font-weight:600'},r.title),el('div',{class:'mut'},r.detail),r.fix?el('div',{style:'margin-top:6px'},fix(r.fix)):null)):el('div',{class:'mut',style:'margin-top:4px'},'Hearth couldn’t tell why. The last lines in the Console usually say it.'),
       el('div',{class:'acts',style:'margin-top:10px'},ssub==='console'?null:btn('Console',sub('console'),'sm gh'),btn('Open logs',()=>openDir(p.slug,'server/logs'),'sm gh','folder'))),btn('',()=>post('/api/server/crash/clear',{slug:p.slug}),'sm ic gh','x','Dismiss')):null,
@@ -1297,7 +1299,7 @@ async function changeVersion(p){const ver=el('select',{style:'width:100%'}),lv=e
 
 /* ---------------- Servers overview ---------------- */
 function pServers(){const w=$('wrap'),list=S.packs.filter(p=>p.server_ready);
-  w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Servers'),el('p',{},'Servers running on this PC'))));
+  w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Servers'),el('p',{},'Servers you host on this PC'))));
   if(!list.length){w.append(emptyEl('servers','No servers yet','Open an instance and go to its Server tab to host it on this PC.',S.packs.length?btn('Go to Library',()=>go('library'),'p'):null));return}
   w.append(el('div',{class:'grid'},list.map((p,i)=>el('div',{class:'card inst',style:`--cc:${hueOf(p)};--i:${i}`},el('div',{class:'pk'},avatar(p,'sm'),el('div',{class:'grow'},el('div',{class:'nm'},p.name),el('div',{class:'mut'},`${gb(p.ram_mb)} allocated · ${p.smods} mods`),el('div',{class:'mut',id:'ms-'+p.slug,style:'color:var(--gr)'},p.running?'starting…':'')),el('span',{class:'dotl'+(p.running?' on':'')})),
     el('div',{class:'acts'},p.running?btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'sm d','stop'):btn('Start',()=>{if(!p.eula){ssub='overview';go('instance',{slug:p.slug,tab:'server'});toast('Accept the EULA first.',1);return}post('/api/server/start',{slug:p.slug})},'sm g','play'),
@@ -1357,7 +1359,8 @@ function importUser(){const n=el('input',{placeholder:'Any Minecraft username',s
     async()=>{const j=await post('/api/skin/username',{name:n.value,apply:app.checked});if(j.error)return false;toast('Skin imported');render()},'Import')}
 
 /* ---------------- Settings: every control saves itself ---------------- */
-let setQ='';
+let setQ='',setTab='appearance';
+const goSet=t=>{setTab=t;setQ='';go('settings')};
 const saveSet=async(b,quiet)=>{const r=await post('/api/settings',b,quiet);if(r.ok){Object.assign(S.settings,b);savedPing()}return r};
 const kText=(...a)=>a.filter(x=>typeof x==='string').join(' ').toLowerCase();
 function sRow(label,desc,ctl){return el('div',{class:'srow','data-k':kText(label,desc)},el('div',{class:'grow'},el('b',{},label),desc?el('div',{class:'mut'},desc):null),ctl)}
@@ -1365,7 +1368,7 @@ function sCol(label,desc,...ctl){return el('div',{class:'srow col','data-k':kTex
 function sSw(label,desc,val,on){const c=el('input',{type:'checkbox',class:'sw',onchange:async()=>{const r=await on(c.checked);if(r&&r.error)c.checked=!c.checked}});c.checked=!!val;return el('label',{class:'srow','data-k':kText(label,desc)},el('div',{class:'grow'},el('b',{},label),desc?el('div',{class:'mut'},desc):null),c)}
 const SSEC=[['appearance','Appearance','brush'],['sound','Sound','music'],['play','Playing','game'],['java','Java & memory','sliders'],['downloads','Downloads & updates','dl'],['accounts','Accounts & keys','key'],['discord','Discord','chat'],['storage','Storage','hdd'],['about','About','info']];
 function pSettings(){const st=S.settings;loadJavas();
-  const secs={};const sec=(id,title,...k)=>secs[id]=el('div',{class:'sec',id:'set-'+id,'data-k':title.toLowerCase()},el('h2',{style:'margin-bottom:10px'},title),...k);
+  const secs={};const sec=(id,title,...k)=>{const lead=k[0]&&k[0].tagName==='P'?k.shift():null;return secs[id]=el('section',{class:'spane',id:'set-'+id,role:'tabpanel','data-k':title.toLowerCase()},el('h2',{},title),lead,el('div',{class:'sec'},...k))};
   /* appearance */
   const th=mkTheme(st.theme),swEl=el('div',{class:'swatches'}),modeSeg=el('div',{class:'seg'}),custom=el('input',{type:'color',value:th.accent});
   const saveTheme=()=>saveSet({theme:th},1);
@@ -1383,7 +1386,7 @@ function pSettings(){const st=S.settings;loadJavas();
     const on=th.bg.kind!=='none',sl=(l,key,max)=>{const o=el('input',{type:'range',min:0,max,value:th.bg[key],oninput:()=>{th.bg[key]=+o.value;applyTheme(th)},onchange:saveTheme});return el('div',{class:'rng'},el('span',{},l),o)};
     bgCtl.replaceChildren(...(on?[sl('Darken','dim',85),th.bg.kind==='image'?sl('Blur','blur',30):null,th.bg.kind==='image'?el('div',{class:'acts',style:'margin:12px 0 0'},btn('Remove my image',async()=>{await post('/api/bg/clear',{});th.bg.ver=0;th.bg.kind='none';drBg();applyTheme(th);saveTheme()},'sm d','trash')):null]:[]))};drBg();
   const drMode=()=>modeSeg.replaceChildren(...[['dark','Dark'],['black','Black'],['light','Light']].map(([k,l])=>el('button',{class:th.mode===k?'on':'',onclick:()=>{th.mode=k;drMode();applyTheme(th);saveTheme()}},l)));drMode();
-  sec('appearance','Appearance',el('p',{class:'mut'},'Everything here applies instantly.'),sCol('Accent colour','',swEl),sRow('Style','Dark, pure black (OLED) or light.',modeSeg),sCol('Font','',fontEl),sRow('Interface size','',sizeEl),sRow('Density','Compact fits more on smaller screens.',densEl),
+  sec('appearance','Appearance',el('p',{class:'mut'},'Changes apply and save instantly.'),sCol('Accent colour','',swEl),sRow('Style','Dark, pure black (OLED) or light.',modeSeg),sCol('Font','',fontEl),sRow('Interface size','',sizeEl),sRow('Density','Compact fits more on smaller screens.',densEl),
     sSw('Icon-only navigation','Hides the labels in the top bar – more room on small screens.',st.rail_collapsed,v=>saveSet({rail_collapsed:v}).then(r=>{renderRail(1);return r})),
     sSw('Reduced effects','Turns off animations and blur. Pick this if Hearth ever feels choppy on an older PC.',st.lite,v=>{document.documentElement.classList.toggle('lite',v);return saveSet({lite:v})}),
     sRow('Start page','What Hearth opens on.',selectOf([['home','Home'],['library','Library'],['discover','Discover']],st.start_page||'home',v=>saveSet({start_page:v}))),
@@ -1407,7 +1410,7 @@ function pSettings(){const st=S.settings;loadJavas();
   const drLm=()=>{lmSeg.replaceChildren(...[['official','Minecraft Launcher'],['offline','Offline'],['hearth','Hearth sign-in']].map(([k,l])=>el('button',{class:lm===k?'on':'',onclick:()=>{lm=k;saveSet({launch_mode:k,launch_chosen:true});drLm()}},l)));offRow.style.display=lm==='offline'?'':'none'};drLm();
   let al=st.after_launch||'keep';const alSeg=el('div',{class:'seg'});const drAl=()=>alSeg.replaceChildren(...[['keep','Keep open'],['minimize','Minimize'],['close','Close']].map(([k,l])=>el('button',{class:al===k?'on':'',onclick:()=>{al=k;saveSet({after_launch:k});drAl()}},l)));drAl();
   const gw=el('input',{type:'number',min:0,max:7680,placeholder:'auto',value:st.game_win_w||'',onchange:()=>saveSet({game_win_w:+gw.value||0})}),gh=el('input',{type:'number',min:0,max:4320,placeholder:'auto',value:st.game_win_h||'',onchange:()=>saveSet({game_win_h:+gh.value||0})});
-  sec('play','Playing',sCol('Play with','Minecraft Launcher: the official launcher signs you in (easiest). Offline: just a username – singleplayer, LAN and offline-mode servers. Hearth sign-in: Hearth starts the game itself, needs your own approved Client ID. Each instance can override this.',lmSeg),offRow,
+  sec('play','Playing',el('p',{class:'mut'},'Defaults for every instance. Each one can override them in its own Settings tab.'),sCol('Play with','Minecraft Launcher: the official launcher signs you in (easiest). Offline: just a username – singleplayer, LAN and offline-mode servers. Hearth sign-in: Hearth starts the game itself, needs your own approved Client ID. Each instance can override this.',lmSeg),offRow,
     sRow('When Minecraft has started','Applies when Hearth starts the game itself. If a server or Discord activity is running, Hearth only minimizes.',alSeg),
     sSw('Check mods before playing','Warns about missing, disabled or wrong-version mods before Minecraft starts. Each instance can turn it off.',st.health_check,v=>saveSet({health_check:v})),
     sRow('Game window size','Default for all instances, in pixels. Empty = Minecraft’s default.',el('div',{style:'display:flex;gap:8px;align-items:center'},gw,'×',gh)),
@@ -1417,7 +1420,7 @@ function pSettings(){const st=S.settings;loadJavas();
   const jp=el('input',{placeholder:'Automatic',value:st.java_path||'',list:'javas',style:'width:100%',onchange:async()=>{const r=await saveSet({java_path:jp.value});if(r.error)jp.value=S.settings.java_path||''}}),found=el('div',{style:'margin-top:4px'});
   const rs=ramSlider('Default game memory',st.default_play_ram_mb,'for new instances',v=>saveSet({default_play_ram_mb:v})),rv=ramSlider('Default server memory',st.default_ram_mb||S.ram_rec*1024,`suggested ${S.ram_rec} GB`,v=>saveSet({default_ram_mb:v}));
   const ja=ta(st.jvm_args,'Added to every server, e.g. -Dfile.encoding=UTF-8');ja.onchange=()=>saveSet({jvm_args:ja.value});
-  sec('java','Java & memory',sSw('Download Java automatically','Hearth fetches the exact Java each Minecraft version needs. Recommended.',st.auto_java,v=>saveSet({auto_java:v})),
+  sec('java','Java & memory',el('p',{class:'mut'},'Defaults for every instance. Each one can override them in its own Settings tab.'),sSw('Download Java automatically','Hearth fetches the exact Java each Minecraft version needs. Recommended.',st.auto_java,v=>saveSet({auto_java:v})),
     sCol('Always use this Java','Leave empty unless you know you need a specific Java.',jp,el('div',{class:'acts',style:'margin-top:8px'},btn('Detect installed Java',async()=>{found.replaceChildren(loadingEl('Looking…'));const r=await gj('/api/javas').catch(()=>[]);found.replaceChildren(...(r.length?r.map(j=>el('button',{class:'btn sm',style:'margin:0 6px 6px 0',onclick:async()=>{jp.value=j.path;const x=await saveSet({java_path:j.path});if(x.error)jp.value=S.settings.java_path||''}},`Java ${j.major} — ${j.path}`)):[el('span',{class:'mut'},'No Java found on this PC.')]))},'sm','search')),found),
     sRow('Java tuning for games','Default for all instances. Performance: smoother big modpacks. Low memory: PCs with 8 GB or less.',selectOf([['default','Standard'],['performance','Performance'],['lowmem','Low memory']],st.game_jvm_preset||'default',v=>saveSet({game_jvm_preset:v}))),
     el('div',{class:'srow col','data-k':'memory ram default game server'},rs.el,el('div',{style:'height:10px'}),rv.el),sCol('Extra server JVM arguments','',ja));
@@ -1435,7 +1438,7 @@ function pSettings(){const st=S.settings;loadJavas();
   const cf=el('input',{type:'password',placeholder:st.cf_key_set?'•••••••• saved – paste a new one to replace':'Paste your CurseForge API key',style:'flex:1;min-width:240px'});
   const cfSave=async()=>{const v=cf.value.trim();if(!v)return;const t=await post('/api/cf/test',{key:v});if(t.error)return;const r=await saveSet({cf_key:v});if(r.ok){cf.value='';cf.placeholder='•••••••• saved – paste a new one to replace';toast('CurseForge key works – saved')}};cf.onkeydown=e=>{if(e.key==='Enter')cfSave()};
   sec('accounts','Accounts & keys',sCol('Microsoft Client ID','Needed for Hearth sign-in. Setup steps are on the Account page.',cid),
-    sCol('CurseForge API key','Free key from console.curseforge.com. Modrinth needs no key.',el('div',{class:'bar',style:'margin:6px 0 0'},cf,btn('Test & save',cfSave,'p'),btn('Get a key',()=>openUrl('https://console.curseforge.com'),'gh'))));
+    sCol('CurseForge API key',st.cf_ready&&!st.cf_key_set?'Optional. CurseForge already works; add your own free key only if you want to use it instead.':'Free key from console.curseforge.com. Modrinth needs no key.',el('div',{class:'bar',style:'margin:6px 0 0'},cf,btn('Test & save',cfSave,'p'),btn('Get a key',()=>openUrl('https://console.curseforge.com'),'gh'))));
   /* discord */
   const R=()=>S.settings.rpc||{};
   const box=el('div',{});const dim=()=>{box.style.opacity=R().on?'':'.45';box.style.pointerEvents=R().on?'':'none'};
@@ -1444,7 +1447,7 @@ function pSettings(){const st=S.settings;loadJavas();
   const idi=el('input',{value:st.discord_app_id||'',placeholder:'Discord Application ID (numbers only)',spellcheck:false,style:'width:100%',onchange:()=>saveSet({discord_app_id:idi.value.trim()})});
   const stt=el('div',{id:'rpcst',class:'mut',style:'font-weight:600'});dim();
   sec('discord','Discord',tg('on','Show my activity on Discord','Shows what you play in Hearth on your Discord profile. Off by default; nothing is ever sent anywhere except your own Discord app on this PC. Never shows your name or IP address.'),stt,box,
-    el('p',{class:'mut'},'Discord must be open on this PC. Gameplay is only detected when Hearth starts the game itself (Offline or Hearth sign-in). Hearth has to stay open for this, so while it’s on, “Close” above minimizes instead.'),
+    el('p',{class:'mut'},'Discord must be open on this PC. Gameplay is only detected when Hearth starts the game itself (Offline or Hearth sign-in). Hearth has to stay open for this, so while it’s on, “Close” under Playing minimizes instead.'),
     sCol('Application ID','Create a free app at discord.com/developers/applications and paste its Application ID (upload an image named “hearth” under Rich Presence → Art Assets for the icon).',idi,el('div',{class:'acts',style:'margin-top:8px'},btn('Open Discord Developer Portal',()=>openUrl('https://discord.com/developers/applications'),'sm','ext'))));
   /* storage */
   const stBox=el('div',{},loadingEl('Measuring…')),trBox=el('div',{});
@@ -1461,22 +1464,24 @@ function pSettings(){const st=S.settings;loadJavas();
     trBox.replaceChildren(t.length?el('div',{},t.map(x=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm'},x.label),el('div',{class:'mut'},({instance:'Instance',mod:'Mod',world:'World'}[x.kind]||x.kind)+' · deleted '+when(x.ts))),
       btn('Restore',async()=>{const r=await post('/api/trash/restore',{id:x.id});if(r.ok){toast('Restored');loadTrash()}},'sm','undo'),btn('',async()=>{if(!(await ask('Delete for good?','“'+x.label+'” can’t be restored after this.')))return;const r=await post('/api/trash/purge',{id:x.id});if(r.ok)loadStorage(1)},'sm ic d gh','trash','Delete for good'))),
       el('div',{class:'acts'},btn('Empty trash',async()=>{if(!(await ask('Empty the trash?',t.length+' item'+(t.length>1?'s':'')+' will be deleted for good.','Empty trash')))return;const r=await post('/api/trash/purge',{});if(r.ok)loadStorage(1)},'sm d','trash'))):el('p',{class:'mut'},'The trash is empty.'))}
-  loadStorage();
   /* about */
   sec('about','About',sRow('Hearth '+(S.version||''),'Always asks before updating – never installs on its own.',btn('Check for updates',()=>appUpdate(true),'','dl')),
     sRow('Keyboard','Ctrl+K opens search from anywhere. Esc closes dialogs. Ctrl+S saves in the config editor.',null));
   /* layout + search */
   const q=el('input',{type:'search',placeholder:'Search settings…',value:setQ,style:'width:100%;margin-bottom:12px',oninput:()=>{setQ=q.value;filter()}});
-  const nav=el('div',{class:'snav'},q,SSEC.map(([id,l,ic])=>el('button',{'data-s':id,onclick:()=>{secs[id].scrollIntoView({block:'start',behavior:document.documentElement.classList.contains('lite')?'auto':'smooth'})}},icon(ic),l)));
+  if(!SSEC.some(([id])=>id===setTab))setTab='appearance';
+  const pick=id=>{setTab=id;setQ=q.value='';filter();$('view').scrollTop=0;const s=secs[id];s.classList.remove('fadein');void s.offsetWidth;s.classList.add('fadein')};
+  const nav=el('div',{class:'snav',role:'tablist','aria-orientation':'vertical',onkeydown:e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!d||e.target===q)return;e.preventDefault();
+      const i=SSEC.findIndex(([id])=>id===setTab),n=SSEC[(i+d+SSEC.length)%SSEC.length][0];pick(n);nav.querySelector(`[data-s=${n}]`).focus()}},
+    q,SSEC.map(([id,l,ic])=>el('button',{'data-s':id,role:'tab',onclick:()=>pick(id)},icon(ic),l)));
+  const none=el('div',{class:'hid'},emptyEl('search','No setting found','Try another word, like “font”, “memory” or “backup”.'));let stLoaded=false;
   function filter(){const v=setQ.trim().toLowerCase();for(const [id,s] of Object.entries(secs)){const rows=[...s.querySelectorAll('.srow')];let any=!v||s.dataset.k.includes(v);
-      rows.forEach(r=>{const hit=!v||s.dataset.k.includes(v)||(r.dataset.k||'').includes(v);r.classList.toggle('hid',!hit);any=any||hit});s.classList.toggle('hid',!any);nav.querySelector(`[data-s=${id}]`).style.display=any?'':'none'}}
-  $('wrap').append(el('p',{class:'mut',style:'margin:-6px 0 18px;font-size:13.5px'},'Changes save as you make them. Each instance can override the defaults in its own Settings tab.'),
-    el('div',{class:'slay'},nav,el('div',{},SSEC.map(([id])=>secs[id]))));
-  filter();setTimeout(rpcSync,0);
-  const mark=()=>{const top=$('view').getBoundingClientRect().top+120,vis=Object.values(secs).filter(s=>!s.classList.contains('hid'));const cur=vis.find(s=>s.getBoundingClientRect().bottom>top)||vis[0];
-    if(cur)nav.querySelectorAll('button[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===cur.id.slice(4)))};
-  const io=new IntersectionObserver(mark,{root:$('view'),threshold:[0,.25,.5,.75,1]});setTimeout(mark,0);
-  Object.values(secs).forEach(s=>io.observe(s));pageCleanup.push(()=>io.disconnect())}
+      rows.forEach(r=>{const hit=!v||s.dataset.k.includes(v)||(r.dataset.k||'').includes(v);r.classList.toggle('hid',!hit);any=any||hit});/* one tab at a time; a search looks through all of them */
+      s.classList.toggle('hid',v?!any:id!==setTab);const b=nav.querySelector(`[data-s=${id}]`);b.style.display=any?'':'none';b.classList.toggle('on',!v&&id===setTab);b.setAttribute('aria-selected',String(!v&&id===setTab));b.tabIndex=!v&&id!==setTab?-1:0}
+    none.classList.toggle('hid',Object.values(secs).some(s=>!s.classList.contains('hid')));
+    if(!stLoaded&&!secs.storage.classList.contains('hid')){stLoaded=true;setTimeout(loadStorage,0)}}
+  $('wrap').append(el('div',{class:'slay'},nav,el('div',{class:'sbody'},SSEC.map(([id])=>secs[id]),none)));
+  filter();setTimeout(rpcSync,0)}
 
 /* ---------------- loop ---------------- */
 const sig=()=>JSON.stringify([S.packs.map(p=>[p.slug,p.name,p.running,p.playing,p.playing_vanilla,p.server_ready,p.mods,p.smods,p.ram_mb,p.play_ram_mb,p.added_ids,p.eula,p.fav,p.group,p.color,p.icon,p.updates_n,p.crash&&p.crash.ts,p.server_crash&&p.server_crash.ts,p.server_stale,(p.failed||[]).length,p.mc,p.loader_ver,p.notes,p.launch_mode,p.last_played]),S.accounts,S.login.status]);

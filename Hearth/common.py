@@ -157,11 +157,30 @@ def register_cleanup(path):
         c["cleanup"].append(Path(path))
 
 
+def own_cf_key():
+    """The user's own CurseForge key (Settings > Accounts & keys)."""
+    return re.sub(r"\s+", "", os.environ.get("CF_API_KEY") or cfg().get("cf_key", "")).strip("\"'`<>")
+
+
+def app_cf_key():
+    """The key CurseForge issued to Hearth. Release builds add assets/cf_app.key from a CI secret;
+    it is git-ignored and source checkouts run without it."""
+    try:
+        k = (Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "assets" / "cf_app.key").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return k if k.startswith("$2") and 30 <= len(k) <= 100 and not re.search(r"\s", k) else ""
+
+
+def any_cf_key():
+    return own_cf_key() or app_cf_key()
+
+
 def cdn_headers(url):
     """CurseForge's CDN now wants the API key on downloads."""
     h = _host(url)
     if urllib.parse.urlsplit(url).scheme == "https" and (h == "forgecdn.net" or h.endswith(".forgecdn.net")):
-        k = re.sub(r"\s+", "", os.environ.get("CF_API_KEY") or cfg().get("cf_key", ""))
+        k = any_cf_key()
         if k:
             return {"x-api-key": k}
     return {}

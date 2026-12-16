@@ -162,6 +162,46 @@ class Security(unittest.TestCase):
             srv.server_close()
 
 
+class CurseForgeKey(Base):
+    """Own key first, then the key a release build ships, and neither ever goes anywhere but CurseForge."""
+    OWN, APP = "$2a$10$" + "o" * 53, "$2a$10$" + "a" * 53
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "assets").mkdir()
+        sys._MEIPASS = str(self.root)
+        self.file = self.root / "assets" / "cf_app.key"
+
+    def tearDown(self):
+        del sys._MEIPASS
+        with common.cfg_edit:
+            c = common.cfg()
+            c.pop("cf_key", None)
+            common.save_cfg(c)
+
+    def test_no_key(self):
+        self.assertEqual(common.any_cf_key(), "")
+        with self.assertRaisesRegex(RuntimeError, "needs a free"):
+            P.cf("/v1/games/432")
+
+    def test_built_in_key(self):
+        self.file.write_text(self.APP + "\n", encoding="utf-8")
+        s = P.get_settings()
+        self.assertEqual((s["cf_key_set"], s["cf_ready"]), (False, True))
+        self.assertNotIn(self.APP, json.dumps(s))
+        self.assertEqual(common.cdn_headers("https://edge.forgecdn.net/x.jar"), {"x-api-key": self.APP})
+        self.assertEqual(common.cdn_headers("https://forgecdn.net.evil.example/x.jar"), {})
+
+    def test_own_key_wins(self):
+        self.file.write_text(self.APP, encoding="utf-8")
+        P.save_settings({"cf_key": self.OWN})
+        self.assertEqual(common.any_cf_key(), self.OWN)
+
+    def test_bad_key_file(self):
+        self.file.write_text("<html>not a key</html>", encoding="utf-8")
+        self.assertEqual(common.app_cf_key(), "")
+
+
 class Args(unittest.TestCase):
     def test_backslashes(self):
         self.assertEqual(mclaunch.split_args(r'-Xmx4G "-Dp=C:\My Files\x" -Da=C:\b'), ["-Xmx4G", r"-Dp=C:\My Files\x", r"-Da=C:\b"])

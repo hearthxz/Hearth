@@ -19,6 +19,12 @@ That's it. It uploads the changes and starts the build; about 5 minutes later th
 
 If you make your own edits: raise `VERSION` in `common.py` and add a `## <version>` section at the top of `CHANGELOG.md` first.
 
+## CurseForge without a key for every user
+CurseForge lets an app ship its own key, but only one that CurseForge has approved for that app. A personal key from console.curseforge.com must not be shared, so never put yours in here.
+1. Apply for a key for Hearth: https://support.curseforge.com/support/solutions/articles/9000208346 (a form; CurseForge reviews it and emails the key).
+2. On GitHub: **Settings > Secrets and variables > Actions > New repository secret**, name `CF_APP_KEY`, value = that key.
+3. Release as usual. The build puts the key in the app; it is never stored in the code. Without the secret, Hearth asks each user for their own key, as before.
+
 ## Making the installer yourself (optional)
 Install Inno Setup 6 (free), then run `build-installer.bat`. Result: `installer-out\HearthSetup.exe`.
 

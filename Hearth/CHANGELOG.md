@@ -3,6 +3,9 @@
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
 ## Unreleased
+- New: Settings is split into real tabs. Only one section shows at a time, the search looks through all of them, and links such as "Java settings" open the right tab.
+- Cleaner look on every page: calmer Install and Update buttons, quieter labels, consistent titles, sliders that match the theme, a smaller instance header and no repeated information.
+- Discover: the category filter is a dropdown now, so all filters fit without scrolling.
 - Fixed: some modpack files never downloaded (for example "[NEOFORGE] Wilder Wilds…" in Better MC) because their names contain spaces or brackets. Short internet hiccups are retried too. If a modpack is missing files, its page now says which and has a "Download them" button.
 - Fixed: modded servers that stopped right after starting. Mods that only work in the game (Sodium, Iris, minimap extras…) are now left out of the server. If a server stops by itself, Hearth says why and offers the fix.
 - Fixed: CurseForge modpacks put resource packs and shaders in the mods folder, where Minecraft can't see them. New installs sort them correctly; on existing ones use Mods > Move them.

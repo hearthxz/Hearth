@@ -91,7 +91,7 @@ def clean_key(k):
 
 
 def cf_key():
-    return clean_key(os.environ.get("CF_API_KEY") or cfg().get("cf_key", ""))
+    return common.any_cf_key()
 
 
 KEY_HELP = ("CurseForge rejected this key. Copy the whole key from console.curseforge.com > API keys "
@@ -114,13 +114,15 @@ def cf_test(key=None):
 
 def cf(path, data=None):
     if not cf_key():
-        raise RuntimeError("CurseForge needs a free API key - click 'CurseForge key' (console.curseforge.com)")
+        raise RuntimeError("CurseForge needs a free API key - add it in Settings > Accounts & keys (console.curseforge.com)")
     try:
         return http("https://api.curseforge.com" + path, data,
                     {"x-api-key": cf_key(), "Accept": "application/json"})
     except HttpError as e:
         if e.code in (401, 403):
-            raise RuntimeError(KEY_HELP) from None
+            raise RuntimeError(KEY_HELP if common.own_cf_key() else
+                               "CurseForge rejected Hearth's built-in key. Update Hearth, or add your own free key "
+                               "in Settings > Accounts & keys.") from None
         raise
 
 
@@ -1273,7 +1275,7 @@ def get_settings():
     c = cfg()
     return {"java_path": c.get("java_path", ""), "default_ram_mb": c.get("default_ram_mb"),
             "jvm_args": c.get("jvm_args", ""), "parallel": int(c.get("parallel", 8)),
-            "cf_key_set": bool(cf_key()), "ms_client_id": c.get("ms_client_id", ""),
+            "cf_key_set": bool(common.own_cf_key()), "cf_ready": bool(cf_key()), "ms_client_id": c.get("ms_client_id", ""),
             "auto_java": bool(c.get("auto_java", True)),
             "launch_mode": c.get("launch_mode", "official"), "launch_chosen": bool(c.get("launch_chosen")),
             "offline_name": c.get("offline_name", ""),

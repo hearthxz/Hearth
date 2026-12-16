@@ -25,6 +25,13 @@ jobs:
           "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
       - name: Run the tests
         run: py -m unittest discover -s tests
+      - name: Add Hearth's CurseForge key
+        shell: pwsh
+        env:
+          CF_APP_KEY: ${{ secrets.CF_APP_KEY }}
+        run: |
+          if ($env:CF_APP_KEY) { [IO.File]::WriteAllText("$PWD\assets\cf_app.key", $env:CF_APP_KEY.Trim()) }
+          else { "::notice::No CF_APP_KEY secret - this build asks each user for their own CurseForge key" }
       - name: Build app
         shell: cmd
         run: |
