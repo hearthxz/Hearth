@@ -3,7 +3,7 @@ import hashlib, http.client as http_client, json, os, re, shutil, ssl, sys, thre
 from pathlib import Path
 
 APP = "Hearth"
-VERSION = "3.0.4"
+VERSION = "3.1.0"
 HOME = Path.home() / ".hearth"
 PACKS, CACHE, SHARED = HOME / "packs", HOME / "cache", HOME / "shared"
 JAVAS, SKINS = HOME / "java", HOME / "skins"

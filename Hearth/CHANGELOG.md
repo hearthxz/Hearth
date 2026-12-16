@@ -2,7 +2,7 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
-## Unreleased
+## 3.1.0
 - New: Settings is split into real tabs. Only one section shows at a time, the search looks through all of them, and links such as "Java settings" open the right tab.
 - Cleaner look on every page: calmer Install and Update buttons, quieter labels, consistent titles, sliders that match the theme, a smaller instance header and no repeated information.
 - Discover: the category filter is a dropdown now, so all filters fit without scrolling.
