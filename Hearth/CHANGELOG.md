@@ -2,6 +2,19 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## Unreleased
+- Fixed: some modpack files never downloaded (for example "[NEOFORGE] Wilder Wilds…" in Better MC) because their names contain spaces or brackets. Short internet hiccups are retried too. If a modpack is missing files, its page now says which and has a "Download them" button.
+- Fixed: modded servers that stopped right after starting. Mods that only work in the game (Sodium, Iris, minimap extras…) are now left out of the server. If a server stops by itself, Hearth says why and offers the fix.
+- Fixed: CurseForge modpacks put resource packs and shaders in the mods folder, where Minecraft can't see them. New installs sort them correctly; on existing ones use Mods > Move them.
+- Fixed: "required mod isn't installed" warnings on NeoForge for mods that are bundled inside another mod.
+- Fixed: mod updates. An update with the same file name was skipped, and one failed download stopped all the others.
+- Fixed: extra Java arguments with Windows paths, and choosing another garbage collector such as ZGC, no longer stop the game from starting. Java tuning, window size and extra arguments now also apply when you play through the Minecraft Launcher.
+- Fixed: "Not played yet" when you always play through the Minecraft Launcher.
+- Fixed: restoring a deleted mod keeps its update information; duplicating an instance shows progress; two servers on the same port are refused with a clear message.
+- Smoother: pages no longer flash or jump when something changes in the background, long mod lists react instantly, and scrolling is lighter with a background picture.
+- Better looking: scrollbars, checkboxes and sliders follow the dark theme, Start / Stop buttons next to the server console, and fixes for small windows.
+- Security: the app's local connection only accepts Hearth's own window, downloads are HTTPS-only, and updates are checked before they run.
+
 ## 3.0.4
 - Fixed: when Windows Security blocked an update download, Hearth showed "[Errno 22] Invalid argument". It now says plainly that the antivirus blocked the installer, that your current version is untouched, and where to look (Windows Security > Protection history). Other downloads (mods, packs) show the same clear message.
 - Fixed: Hearth's own update showed up as "Mod updates" in the downloads list. It's now called "Hearth update".

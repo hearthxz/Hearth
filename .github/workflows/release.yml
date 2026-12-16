@@ -23,6 +23,8 @@ jobs:
           if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag $env:TAG is not vX.Y.Z" }
           if ("v$v" -ne $env:TAG) { throw "Tag $env:TAG does not match common.py VERSION $v" }
           "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
+      - name: Run the tests
+        run: py -m unittest discover -s tests
       - name: Build app
         shell: cmd
         run: |
