@@ -1,5 +1,5 @@
 """Shared paths and helpers for Hearth."""
-import hashlib, json, os, re, shutil, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, http.client as http_client, json, os, re, shutil, ssl, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 APP = "Hearth"
@@ -45,6 +45,7 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Follow redirects only to https, and drop API keys / bearer tokens when the host changes,
     so a redirect can never hand the CurseForge key or a Minecraft token to another site."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        newurl = quote_url(newurl)
         if urllib.parse.urlsplit(newurl).scheme.lower() != "https":
             raise urllib.error.HTTPError(newurl, code, "redirect to a non-HTTPS address was refused", headers, fp)
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -59,6 +60,17 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=SSL_CTX), _SafeRedirect)
+
+
+def quote_url(url):
+    """Percent-encode what isn't allowed in a URL (spaces, [ ], non-ASCII letters), leaving existing %xx alone.
+    CurseForge lists raw file names such as '[NEOFORGE] Wilder Wilds V2.0.3.jar' in its download links."""
+    p = urllib.parse.urlsplit(str(url).strip().replace("#", "%23"))
+    fix = lambda s, safe: urllib.parse.quote(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", s), safe=safe + "%:@!$&'()*+,;=~")
+    host = p.netloc
+    if not host.isascii():
+        host = host.encode("idna").decode()
+    return urllib.parse.urlunsplit((p.scheme, host, fix(p.path, "/"), fix(p.query, "/?"), ""))
 
 
 def _open(req, timeout):
@@ -169,7 +181,7 @@ def http(url, data=None, headers=None, raw=False, form=None, method=None, timeou
     elif data is not None:
         body = json.dumps(data).encode()
         h["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, body, h, method=method)
+    req = urllib.request.Request(quote_url(url), body, h, method=method)
     try:
         with _open(req, timeout) as r:
             b = r.read()
@@ -188,14 +200,41 @@ def sha1_of(path):
     return h.hexdigest()
 
 
-def download(url, dest, sha1=None, progress=None):
-    """Streamed download to dest (via .part), optional sha1 check.
+class Truncated(IOError):
+    """The connection closed (or the data was damaged) before the whole file arrived."""
+
+
+def _transient(e):
+    """Is it worth trying this download again?"""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in (408, 425, 429) or e.code >= 500
+    if isinstance(e, urllib.error.URLError):
+        return not isinstance(e.reason, ssl.SSLError)
+    return isinstance(e, (Truncated, ConnectionError, TimeoutError, http_client.HTTPException))
+
+
+def download(url, dest, sha1=None, progress=None, tries=3):
+    """Streamed download to dest (via .part), optional sha1 check. Short network hiccups are retried.
     progress(done_bytes, total_bytes_or_0) is called while downloading."""
+    for n in range(1, tries + 1):
+        try:
+            return _download(url, dest, sha1, progress)
+        except Exception as e:
+            if n == tries or not _transient(e):
+                if isinstance(e, urllib.error.HTTPError):
+                    raise HttpError(e.code, str(e.reason)) from None
+                raise
+        for _ in range(5 * n):                        # wait 1 s, then 2 s; a cancel still works meanwhile
+            checkpoint()
+            time.sleep(0.2)
+
+
+def _download(url, dest, sha1=None, progress=None):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
     try:
-        with _open(urllib.request.Request(url, headers={**UA, **cdn_headers(url)}), 120) as r, \
+        with _open(urllib.request.Request(quote_url(url), headers={**UA, **cdn_headers(url)}), 120) as r, \
                 open(tmp, "wb") as f:
             total, done = int(r.headers.get("Content-Length") or 0), 0
             while True:
@@ -207,8 +246,10 @@ def download(url, dest, sha1=None, progress=None):
                 done += len(chunk)
                 if progress:
                     progress(done, total)
+        if total and done < total:
+            raise Truncated(f"{dest.name} was only partly downloaded")
         if sha1 and sha1_of(tmp) != sha1:
-            raise IOError(f"checksum mismatch for {dest.name}")
+            raise Truncated(f"checksum mismatch for {dest.name}")
         tmp.replace(dest)
     except OSError as e:
         if _is_av_block(e) and not isinstance(e, AntivirusBlocked):

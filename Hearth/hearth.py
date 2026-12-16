@@ -144,6 +144,9 @@ def game_running(key):
     return bool(g and g["proc"].poll() is None)
 
 
+P.RUNNING.append(lambda slug: game_running(slug))
+
+
 def reporter(job):
     return lambda m, f=None: P.setjob(job, m, progress=f)
 
@@ -238,7 +241,7 @@ def do_official(slug, vanilla=False):
         meta, c = P.read_meta(slug), cfg()
         mc = meta["mc"]
         loader = None if vanilla else meta["loader"]
-        P.setjob(job, "Preparing your instance…")
+        P.setjob(job, "Preparing your instance…", kind="game", slug=slug, title=meta.get("name"), icon=meta.get("icon"))
         java = None
         if loader in ("forge", "neoforge"):
             java = mclaunch.ensure_java(mclaunch.required_java(mc), meta.get("java_path") or c.get("java_path"),
@@ -247,8 +250,13 @@ def do_official(slug, vanilla=False):
         game_dir = HOME / "vanilla" / mc if vanilla else PACKS / slug / "minecraft"
         game_dir.mkdir(parents=True, exist_ok=True)
         name = "Hearth · " + meta["name"] + (" (vanilla)" if vanilla else "")
-        mclaunch.write_profile("hearth-" + slug + ("-vanilla" if vanilla else ""), name, vid, game_dir, P.play_ram_mb(meta))
+        mclaunch.write_profile("hearth-" + slug + ("-vanilla" if vanilla else ""), name, vid, game_dir, P.play_ram_mb(meta),
+                               meta.get("play_jvm_args", ""),
+                               {k: meta.get(k) or c.get("game_" + k) for k in ("win_w", "win_h", "jvm_preset")},
+                               meta.get("java_path") or c.get("java_path"))
         mclaunch.open_launcher()
+        if not vanilla:                       # Hearth can't see the game itself here, so this counts as playing
+            P.update_meta(slug, lambda m: m.update(last_played=int(time.time()), launches=m.get("launches", 0) + 1))
         P.setjob(job, f"Minecraft Launcher opened – press Play on “{name}”. If it was already open, restart it once.", done=True)
     except Exception as e:
         P.fail(job, "Couldn't open the launcher", e)
@@ -702,6 +710,13 @@ class H(BaseHTTPRequestHandler):
                 elif act == "enable":
                     if str(b["file"]).endswith(".disabled"):
                         P.toggle_mod(slug, b.get("side", "client"), b["file"])
+                elif act == "movepacks":
+                    moved = {}
+
+                    def fn(m):
+                        moved.update(P.sort_packs(slug, m.get("files", [])))
+                    P.update_meta(slug, fn)
+                    out = {"ok": True, "n": len(moved)}
                 else:
                     raise ValueError("Unknown fix.")
             elif p == "/api/config/save":
@@ -733,7 +748,7 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/game/launch":
                 bg(do_launch, slug, bool(b.get("vanilla")), bool(b.get("offline")))
             elif p == "/api/instance/duplicate":
-                out = {"ok": True, "slug": P.duplicate_instance(slug)}
+                bg(P.do_duplicate, slug)
             elif p == "/api/mods/update":
                 only = [str(x) for x in b.get("only") or []] or None
                 bg(P.do_update_mods, slug, only, b.get("backup"))
@@ -745,6 +760,12 @@ class H(BaseHTTPRequestHandler):
                 bg(do_official, slug, bool(b.get("vanilla")))
             elif p == "/api/game/stop":
                 stop_game(gkey(slug, bool(b.get("vanilla"))))
+            elif p == "/api/pack/retry":
+                bg(P.do_retry_failed, slug)
+            elif p == "/api/server/fixmods":
+                bg(P.do_fix_server_mods, slug)
+            elif p == "/api/server/crash/clear":
+                P.SERVER_CRASH.pop(slug, None)
             elif p == "/api/server/create":
                 bg(P.do_create_server, slug, int(b["ram_mb"]), bool(b.get("eula")))
             elif p == "/api/update/install":

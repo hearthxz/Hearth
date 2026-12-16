@@ -224,12 +224,18 @@ def merge(base, child):
     return m
 
 
+def is_loader_dir(d, lver):
+    """Is this versions/ folder exactly that Forge / NeoForge version? (21.1.1 must not match 21.1.117)"""
+    return bool("forge" in d.name.lower() and re.search(rf"(?<![\d.]){re.escape(lver)}(?![\d.])", d.name)
+                and (d / f"{d.name}.json").exists())
+
+
 def forge_profile(mc, loader, lver, java, report):
     vdir = SHARED / "versions"
 
     def find():
         for d in vdir.glob("*"):
-            if lver in d.name and "forge" in d.name.lower() and (d / f"{d.name}.json").exists():
+            if is_loader_dir(d, lver):
                 return d
     d = find()
     if not d:
@@ -382,6 +388,27 @@ def expand(args, vars_):
 
 
 # ----------------------------------------------------------------- launch
+def split_args(text):
+    """'-Xmx4G "-Dpath=C:\\My Files"' -> list. Quotes group words; backslashes stay, so Windows paths survive."""
+    lex = shlex.shlex(text or "", posix=True)
+    lex.whitespace_split, lex.escape, lex.commenters = True, "", ""
+    try:
+        return list(lex)
+    except ValueError:
+        raise ValueError("The extra JVM arguments have a quote (\" or ') that is never closed.") from None
+
+
+def join_jvm(base, extra):
+    """Hearth's own JVM flags + the player's. Theirs win: Java refuses to start with two garbage collectors,
+    or with a starting heap bigger than the maximum."""
+    gc = [a for a in extra if re.fullmatch(r"-XX:\+Use\w+GC", a)]
+    if gc and "-XX:+UseG1GC" not in gc:
+        base = [a for a in base if "G1" not in a]
+    if any(a.startswith("-Xmx") for a in extra) and not any(a.startswith("-Xms") for a in extra):
+        base = [a for a in base if not a.startswith("-Xms")]
+    return base + extra
+
+
 JVM_PRESETS = {
     # tuned G1 settings (well-known community flags), safe on Java 8-25
     "performance": ["-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=50",
@@ -463,7 +490,7 @@ def launch(mc, loader, lver, game_dir, acct, java_pref, ram_mb, extra_jvm, repor
         preset = [x for x in preset if "G1PeriodicGCInterval" not in x]
     if OS == "osx" and "-XstartOnFirstThread" not in jvm:
         jvm.insert(0, "-XstartOnFirstThread")
-    cmd = [java] + mem + preset + shlex.split(extra_jvm or "") + jvm + [spec["mainClass"]] + game + game_opts_args(opts, mc)
+    cmd = [java] + join_jvm(mem + preset, split_args(extra_jvm)) + jvm + [spec["mainClass"]] + game + game_opts_args(opts, mc)
     report("Starting Minecraft…")
     return subprocess.Popen(cmd, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             encoding="utf-8", errors="replace", bufsize=1, creationflags=NOWIN)
@@ -494,7 +521,7 @@ def official_version(mc, loader, lver, java, report):
     if loader in ("forge", "neoforge"):
         def find():
             for d in (root / "versions").glob("*"):
-                if lver in d.name and "forge" in d.name.lower() and (d / f"{d.name}.json").exists():
+                if is_loader_dir(d, lver):
                     return d.name
         vid = find()
         if vid:
@@ -528,7 +555,7 @@ def official_version(mc, loader, lver, java, report):
     raise RuntimeError(f"Unsupported loader: {loader}")
 
 
-def write_profile(pid, name, version_id, game_dir, ram_mb):
+def write_profile(pid, name, version_id, game_dir, ram_mb, extra_jvm="", opts=None, java_path=None):
     """Add / update a Hearth profile in the official launcher and make it the last used one."""
     root = official_dir()
     f = root / "launcher_profiles.json"
@@ -541,9 +568,18 @@ def write_profile(pid, name, version_id, game_dir, ram_mb):
     now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
     profiles = data.setdefault("profiles", {})
     data.setdefault("version", 3)
+    opts = opts or {}
+    preset = [a for a in JVM_PRESETS.get(opts.get("jvm_preset") or "default", [])]
+    args = join_jvm([f"-Xmx{ram_mb}M", "-XX:+UseG1GC"] + preset, split_args(extra_jvm))
+    quoted = " ".join(f'"{a}"' if " " in a else a for a in args)
     profiles[pid] = {"created": (profiles.get(pid) or {}).get("created", now), "icon": "Furnace",
                      "lastUsed": now, "lastVersionId": version_id, "name": name, "type": "custom",
-                     "gameDir": str(game_dir), "javaArgs": f"-Xmx{ram_mb}M -XX:+UseG1GC"}
+                     "gameDir": str(game_dir), "javaArgs": quoted}
+    if opts.get("win_w") and opts.get("win_h"):
+        profiles[pid]["resolution"] = {"width": int(opts["win_w"]), "height": int(opts["win_h"])}
+    if java_path:                             # only a Java the player picked; the launcher brings its own otherwise
+        jw = Path(java_path).with_name("javaw.exe")
+        profiles[pid]["javaDir"] = str(jw if jw.exists() else java_path)
     root.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")

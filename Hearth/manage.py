@@ -294,12 +294,9 @@ def _parse(z, depth=0):
                 side = str(d.get("side", "BOTH")).upper()
                 info["deps"].append({"id": d["modId"], "range": d.get("versionRange", ""), "kind": kind,
                                      "style": "maven", "side": side, "loader": loader})
-        if loader == "forge":
-            for n in names:
-                if n.startswith("META-INF/jarjar/") and n.endswith(".jar"):
-                    info["nested"].append(n)
         break                                           # neoforge.mods.toml wins over mods.toml
-    if not info["id"]:
+    info["nested"] += [n for n in names if n.startswith("META-INF/jarjar/") and n.endswith(".jar")]   # Forge / NeoForge
+    if not info["id"] and not info["nested"]:
         return None
     info["ids"] = list(dict.fromkeys(i for i in info["ids"] if i))
     if depth < 2:                                       # mods bundled inside this jar provide their ids too
@@ -316,7 +313,9 @@ def _parse(z, depth=0):
                 continue
         info["provided"] = list(dict.fromkeys(provided))
     info.pop("nested", None)
-    return info
+    if not info["id"] and not info.get("provided"):
+        return None
+    return info                                     # id None = only a wrapper around other mods (Kotlin for Forge)
 
 
 def scan_jar(path):
@@ -447,6 +446,15 @@ def health(slug, side="client"):
         builtin.update({"forge": lver, "fml": None, "javafml": None, "lowcodefml": None})
     if loader == "neoforge":
         builtin.update({"neoforge": lver, "fml": None, "javafml": None, "lowcodefml": None, "forge": None})
+    game_only = set(meta.get("client_only", [])) if side == "server" else set()
+    if side == "client":
+        stray = P.stray_packs(slug)
+        if stray:
+            n = len(stray)
+            issues.append({"level": "warn", "kind": "packs", "file": None,
+                           "text": f"{n} resource or shader pack{'s are' if n > 1 else ' is'} in the mods folder, where "
+                                   "Minecraft can't load " + ("them." if n > 1 else "it."),
+                           "fix": {"action": "movepacks", "label": "Move them" if n > 1 else "Move it"}})
     bad_loader = set()
     for f, on, info in files:
         if not on:
@@ -455,6 +463,8 @@ def health(slug, side="client"):
             if f.lower().startswith("optifine"):
                 issues.append({"level": "warn", "kind": "optifine", "file": f,
                                "text": f"{f} looks like OptiFine. It often clashes with other mods; Sodium / Embeddium + Iris / Oculus are safer choices."})
+            continue
+        if not info["id"]:
             continue
         name = info["name"] or info["id"]
         lok = _loader_ok(info, loader, mc)
@@ -468,7 +478,7 @@ def health(slug, side="client"):
         if lok == "maybe":
             issues.append({"level": "warn", "kind": "loader", "file": f, "mod": name,
                            "text": f"{name} is a Forge mod. NeoForge for Minecraft {mc} may not load it."})
-        if side == "server" and info["env"] == "client":
+        if side == "server" and (info["env"] == "client" or f in game_only):
             issues.append({"level": "warn", "kind": "side", "file": f, "mod": name,
                            "text": f"{name} only works in the game (client), not on a server. It can crash the server.",
                            "fix": {"action": "disable", "file": f, "label": "Disable on server"}})
@@ -538,6 +548,49 @@ def health(slug, side="client"):
             u["text"] = f"{', '.join(names[:3])}{' and others' if len(names) > 3 else ''} need {u['dep']}, which isn't installed."
     errs = sum(1 for x in uniq if x["level"] == "error")
     return {"issues": uniq, "mods": len(files), "errors": errs, "warnings": len(uniq) - errs, "ts": int(time.time())}
+
+
+def client_only(slug):
+    """Files of mods in the server folder that only work in the game. Asks Modrinth (by file hash) which mods
+    support servers, and reads the jars' own metadata. A mod that needs a game-only mod is game-only as well,
+    unless Modrinth says it runs on servers."""
+    loader = P.read_meta(slug)["loader"]
+    files = [(f, i) for f, on, i in scan_instance(slug, "server") if on]
+    d = P.mods_dir(slug, "server")
+    sha = {P.jar_sha1(d / f): f for f, _ in files}
+    sides = {}
+    if sha:
+        vers = http("https://api.modrinth.com/v2/version_files", {"hashes": list(sha), "algorithm": "sha1"})
+        pids = sorted({v["project_id"] for v in vers.values()})
+        proj = {}
+        for i in range(0, len(pids), 150):
+            q = urllib.parse.urlencode({"ids": json.dumps(pids[i:i + 150])})
+            proj.update({p["id"]: p.get("server_side") for p in http("https://api.modrinth.com/v2/projects?" + q)})
+        sides = {sha[h]: proj.get(v["project_id"]) for h, v in vers.items() if h in sha}
+    off = {f for f, i in files if sides.get(f) == "unsupported" or (i and i["env"] == "client")}
+    changed = True
+    while changed:
+        changed = False
+        have = {x for f, i in files if i and f not in off for x in i["ids"] + i.get("provided", [])}
+        gone = {x: f for f, i in files if i and f in off for x in i["ids"] + i.get("provided", []) if x not in have}
+        for f, i in files:
+            if f in off or not i or not i["id"]:
+                continue
+            for dep in _deps_for(i, loader):
+                owner = gone.get(dep["id"])
+                if dep["kind"] != "required" or dep.get("side") == "CLIENT" or not owner:
+                    continue
+                if sides.get(f) in ("required", "optional"):
+                    off.discard(owner)
+                    sides[owner] = "required"               # something on the server really needs it
+                else:
+                    off.add(f)
+                changed = True
+                break
+            if changed:
+                break
+    P.update_meta(slug, lambda m: m.update(client_only=sorted((set(m.get("client_only", [])) - {f for f, _ in files}) | off)))
+    return sorted(off)
 
 
 def mod_list(slug, side):
@@ -664,6 +717,31 @@ def diagnose(lines, game_dir=None, since=0):
                     else f"The full report is in the crash-reports folder ({reps[-1].name}).", "crash")
         except OSError:
             pass
+    return out
+
+
+def diagnose_server(lines):
+    """Why a server stopped by itself, in plain language."""
+    text = "\n".join(lines)
+    out = []
+
+    def add(title, detail, fix=None):
+        if not any(o["title"] == title for o in out):
+            out.append({"title": title, "detail": detail, "fix": fix})
+    if re.search(r"Failed to locate library: \S*(lwjgl|glfw)|NoClassDefFoundError: (net/minecraft/client|com/mojang/blaze3d|org/lwjgl)|"
+                 r"ClassNotFoundException: (net\.minecraft\.client|com\.mojang\.blaze3d|org\.lwjgl)|"
+                 r"invalid dist DEDICATED_SERVER|environment type SERVER", text):
+        m = re.search(r"//([\w.]+?)\.(?:client|mixin)", text) or re.search(r"from mod (\w+)", text)
+        add("A mod that only works in the game stopped the server",
+            (f"It looks like {m.group(1).split('.')[-1]}. " if m else "") + "Hearth can find such mods and turn them off on the server.", "clientmods")
+    if re.search(r"FAILED TO BIND TO PORT|Address already in use", text):
+        add("The port is already in use", "Another server is running on this port. Stop it, or pick another port under Properties.", "port")
+    if re.search(r"session\.lock|already locked", text) and "DirectoryLock" in text:
+        add("The world is in use", "Another server (or Minecraft) still has this world open. Close it and start again.")
+    if re.search(r"You need to agree to the EULA", text):
+        add("The Minecraft EULA isn't accepted", "Accept it on the server's Overview.")
+    out += [{**r, "fix": r["fix"] if r["fix"] in ("health", "java") else "memory_server" if r["fix"] == "memory" else None}
+            for r in diagnose(lines) if "native library" not in r["title"] and "graphics driver" not in r["title"]]
     return out
 
 
@@ -878,7 +956,7 @@ def _trash_index():
         return []
 
 
-def trash(path, label, kind, slug=None):
+def trash(path, label, kind, slug=None, **extra):
     """Move a file/folder into Hearth's trash (same drive = instant). Returns its trash id."""
     path = Path(path)
     if not path.exists():
@@ -895,7 +973,7 @@ def trash(path, label, kind, slug=None):
     with _trash_lock:
         idx = _trash_index()
         idx.append({"id": tid, "label": str(label)[:80], "kind": kind, "orig": str(path), "slug": slug,
-                    "ts": int(time.time())})
+                    "ts": int(time.time()), **extra})
         write_json(TRASH / "index.json", idx)
     return tid
 
@@ -924,6 +1002,11 @@ def trash_restore(tid):
         write_json(TRASH / "index.json", [x for x in idx if x["id"] != tid])
     if it["kind"] == "instance":
         P.update_meta(dest.name, lambda m: m.update(name=m.get("name", dest.name)))
+    elif it.get("rec") and it.get("slug") and (PACKS / it["slug"] / "pack.json").exists():
+        def fn(m):                              # Hearth still knows where the mod came from, so it keeps getting updates
+            for k, rows in it["rec"].items():
+                m.setdefault(k, []).extend(r for r in rows if r not in m.get(k, []))
+        P.update_meta(it["slug"], fn)
     return {"kind": it["kind"], "slug": dest.name if it["kind"] == "instance" else it.get("slug")}
 
 
@@ -957,9 +1040,12 @@ def delete_instance(slug):
 
 def delete_mod(slug, side, name):
     f = P.mod_file(slug, side, name)
-    tid = trash(f, f"{name} ({P.read_meta(slug).get('name', slug)})", "mod", slug)
+    meta, base = P.read_meta(slug), name.removesuffix(".disabled")
+    rec = {"files": [x for x in meta.get("files", []) if os.path.basename(x["path"]) == base],
+           "added": [x for x in meta.get("added", []) if x["file"] == base]} if side == "client" else None
+    tid = trash(f, f"{name} ({meta.get('name', slug)})", "mod", slug, rec=rec)
     if side == "client":
-        P.forget_file(slug, name.removesuffix(".disabled"))
+        P.forget_file(slug, base)
     return tid
 
 
