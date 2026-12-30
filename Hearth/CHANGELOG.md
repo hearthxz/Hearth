@@ -3,6 +3,7 @@
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
 ## Unreleased
+- Fixed: the mod check showed many errors on modpacks that are fine. Mods made for both Forge and NeoForge were called "made for NeoForge", mods bundled inside other mods counted as missing, versions such as 1.20.1-2.1.0 were read wrong, Embeddium was reported as clashing with itself, and some "incompatible with" warnings appeared for versions that aren't affected.
 - Fixed: CurseForge rejected some API keys that were pasted correctly. Copying from the website sometimes adds invisible characters (or a label such as "API key:"), and those made CurseForge refuse the key or made Hearth show a strange error. Hearth now keeps only the key itself, also for keys saved earlier, so they work without pasting them again.
 - Clearer messages when the problem isn't the key: too many requests, or a VPN or network that CurseForge blocks.
 
