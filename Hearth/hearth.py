@@ -703,7 +703,8 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/health/fix":
                 act = b.get("action")
                 if act == "install":
-                    bg(manage.do_fix_missing, slug, re.sub(r"[^\w.-]", "", str(b["id"]))[:64])
+                    bg(manage.do_fix_missing, slug, re.sub(r"[^\w.-]", "", str(b["id"]))[:64],
+                       "server" if b.get("side") == "server" else "client")
                 elif act == "disable":
                     if str(b["file"]).endswith(".jar"):
                         P.toggle_mod(slug, b.get("side", "client"), b["file"])

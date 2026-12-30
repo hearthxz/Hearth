@@ -289,6 +289,20 @@ class Mods(Base):
         jar(mods / "physics.jar", {"fabric.mod.json": fmj(id="physics", breaks={"voicechat_api": "<2.6.0", "voicechat": "*"})})
         self.assertEqual([i["kind"] for i in manage.health(slug)["issues"]], ["conflict"])   # the "*" one is real
 
+    def test_server_missing_mod_comes_from_the_game(self):
+        """'Install X' on the server said 'already installed' and the server kept failing: X was in the game's mods
+        but not in the server's. The fix now copies the game's copy over."""
+        slug, d = self.pack(mc="1.20.1", loader="forge", loader_ver="47.4.0")
+        P.update_meta(slug, lambda m: m.update(server_ready=True, client_only=["lib.jar"]))
+        jar(d / "minecraft/mods/lib.jar", {"META-INF/mods.toml": neo_toml("lib")})
+        jar(d / "minecraft/mods/main.jar", {"META-INF/mods.toml": neo_toml("main", ["lib"])})
+        (d / "server/mods").mkdir(parents=True)
+        P.copy_mod_to_server(slug, "main.jar")
+        self.assertEqual([i["kind"] for i in manage.health(slug, "server")["issues"]], ["missing"])
+        manage.do_fix_missing(slug, "lib", "server")
+        self.assertEqual(manage.health(slug, "server")["issues"], [])
+        self.assertNotIn("lib.jar", P.read_meta(slug)["client_only"])
+
     def test_packs_move_out_of_mods(self):
         slug, d = self.pack(files=[{"path": "mods/r.zip", "server": True}])
         mods = d / "minecraft/mods"

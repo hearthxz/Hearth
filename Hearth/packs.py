@@ -1623,8 +1623,9 @@ def install_mod(slug, pid, seen=None, job=None, version_id=None):
         return []
     seen.add(pid)
     meta = read_meta(slug)
-    if pid in {a["project_id"] for a in meta.get("added", [])} and not version_id:
-        return []
+    if not version_id and any(a["project_id"] == pid and (mods_dir(slug, "client") / a["file"]).exists()
+                              for a in meta.get("added", [])):
+        return []                                      # installed and still there (a deleted file is fetched again)
     mc, loader = meta["mc"], meta["loader"]
     proj = http(f"https://api.modrinth.com/v2/project/{pid}")
     ptype = proj.get("project_type", "mod") if proj.get("project_type") in PTYPE_DIR else "mod"

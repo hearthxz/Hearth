@@ -656,11 +656,36 @@ def find_project(modid, mc, loader):
     return None
 
 
-def do_fix_missing(slug, modid):
+def _file_providing(slug, side, modid):
+    """The enabled mod file of this side that provides a mod id (itself or bundled inside), or None."""
+    for f, on, info in scan_instance(slug, side):
+        if on and info and modid in info["ids"] + info.get("provided", []):
+            return f
+    return None
+
+
+def _to_server(slug, modid):
+    """Put the game's copy of a mod on the server too, and stop the game-only check from turning it off again."""
+    f = _file_providing(slug, "client", modid)
+    if not f:
+        return None
+    P.copy_mod_to_server(slug, f)
+    P.update_meta(slug, lambda m: m.update(client_only=[x for x in m.get("client_only", []) if x != f]))
+    return f
+
+
+def do_fix_missing(slug, modid, side="client"):
+    """Install a missing mod. For the server, the game's own copy is used first: the mod is usually already in the
+    instance and was only left out of (or turned off on) the server, so downloading it again changes nothing."""
     job = f"mod:{slug}:dep-{modid}"
     try:
         meta = P.read_meta(slug)
         P.setjob(job, f"Looking for {modid}…", kind="mod", slug=slug, title=modid)
+        if side == "server":
+            f = _to_server(slug, modid)
+            if f:
+                P.setjob(job, f"Copied {f} to the server", done=True)
+                return
         proj = find_project(modid, meta["mc"], meta["loader"])
         if not proj:
             P.setjob(job, f"Couldn't find {modid} for Minecraft {meta['mc']} on Modrinth. Search for it in Add mods, "
@@ -668,6 +693,8 @@ def do_fix_missing(slug, modid):
             return
         P.setjob(job, f"Installing {proj['title']}…", title=proj["title"], icon=proj.get("icon_url"))
         names = P.install_mod(slug, proj["id"], job=job)
+        if side == "server":
+            _to_server(slug, modid)
         P.setjob(job, ("Installed " + ", ".join(names)) if names else f"{proj['title']} is already installed", done=True)
     except Exception as e:
         P.fail(job, "Couldn't install " + modid, e)
