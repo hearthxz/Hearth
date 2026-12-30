@@ -28,6 +28,9 @@ def vparse(v):
     """'1.20.1' / '0.92.2+1.20.1' / '21.1.77-beta' -> comparable tuple, or None if it isn't a version."""
     v = str(v or "").strip().lstrip("vV")
     v = v.split("+", 1)[0]
+    # "1.20.1-2.1.0" and "1.20.1:4.8.2" are a Minecraft version followed by the mod's own version: one number
+    # sequence, not a pre-release (Iron's Spells, GeckoLib). "21.1.77-beta" stays a pre-release.
+    v = re.sub(r"^(\d+(?:\.\d+)*)[-:](?=\d+(?:\.\d+)*(?:$|[-+]))", r"\1.", v)
     m = re.match(r"^(\d+(?:\.\d+)*)(.*)$", v)
     if not m:
         return None
@@ -259,6 +262,8 @@ def _parse(z, depth=0):
             for n in q.get("jars", []) or []:
                 if isinstance(n, str):
                     info["nested"].append(n)
+    # A jar can carry both files and then runs on Forge and NeoForge alike (Sodium Extras, YACL, Ksyxis…).
+    # Both are read; the health check uses the requirements of the loader that will load it.
     for fname, loader in (("META-INF/neoforge.mods.toml", "neoforge"), ("META-INF/mods.toml", "forge")):
         if fname not in names:
             continue
@@ -294,8 +299,14 @@ def _parse(z, depth=0):
                 side = str(d.get("side", "BOTH")).upper()
                 info["deps"].append({"id": d["modId"], "range": d.get("versionRange", ""), "kind": kind,
                                      "style": "maven", "side": side, "loader": loader})
-        break                                           # neoforge.mods.toml wins over mods.toml
     info["nested"] += [n for n in names if n.startswith("META-INF/jarjar/") and n.endswith(".jar")]   # Forge / NeoForge
+    if "META-INF/jarjar/metadata.json" in names:        # bundled jars can live anywhere, e.g. META-INF/jars/ (Artifacts)
+        try:
+            jj = json.loads(z.read("META-INF/jarjar/metadata.json").decode("utf-8", "replace"), strict=False)
+            info["nested"] += [j["path"] for j in jj.get("jars", []) if isinstance(j, dict) and j.get("path") in names]
+        except (ValueError, AttributeError, TypeError):
+            pass
+    info["nested"] = list(dict.fromkeys(info["nested"]))
     if not info["id"] and not info["nested"]:
         return None
     info["ids"] = list(dict.fromkeys(i for i in info["ids"] if i))
@@ -514,6 +525,8 @@ def health(slug, side="client"):
                                "fix": {"action": "install", "id": did, "label": "Install " + did}})
             elif kind in ("breaks", "conflicts") and did in provided and provided[did][0] != f:
                 other = provided[did][0]
+                if not provided[did][1] and str(rng or "").strip() not in ("", "*"):
+                    continue        # only "older than X" is a problem, and a bundled copy's version isn't known
                 if match(provided[did][1] or "") is False:
                     continue
                 issues.append({"level": "error" if kind == "breaks" else "warn", "kind": "conflict", "file": f, "mod": name,
@@ -527,9 +540,11 @@ def health(slug, side="client"):
                            "fix": {"action": "disable", "file": fs[-1], "label": "Disable " + fs[-1]}})
     ids = set(provided)
     for a, b, text in KNOWN_CONFLICTS:
-        if a in ids and b in ids:
-            issues.append({"level": "warn", "kind": "conflict", "file": provided[b][0], "text": text,
-                           "fix": {"action": "disable", "file": provided[b][0], "label": "Disable " + provided[b][0]}})
+        # one jar naming both ids is a compatibility alias (Embeddium also calls itself rubidium), not two mods
+        other = [f for f in owners.get(b, []) if f not in owners.get(a, [])]
+        if a in ids and b in ids and owners.get(a) and other:
+            issues.append({"level": "warn", "kind": "conflict", "file": other[0], "text": text,
+                           "fix": {"action": "disable", "file": other[0], "label": "Disable " + other[0]}})
     seen, uniq = set(), []                             # same problem reported twice (e.g. two mods missing fabric-api)
     for x in issues:
         k = (x["kind"], x.get("dep") or x["text"])

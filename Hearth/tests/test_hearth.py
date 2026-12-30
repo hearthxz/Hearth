@@ -256,6 +256,39 @@ class Mods(Base):
         jar(d / "minecraft/mods/bad.jar", {"META-INF/neoforge.mods.toml": neo_toml("bad", ["notthere"])})
         self.assertIn("notthere", " ".join(i["text"] for i in manage.health(slug)["issues"]))
 
+    def test_forge_modpack_has_no_false_errors(self):
+        """Seen in Minecraft Legendary Edition (Forge 1.20.1): 12 errors, none of them real."""
+        slug, d = self.pack(mc="1.20.1", loader="forge", loader_ver="47.4.0")
+        mods = d / "minecraft/mods"
+        both = 'modLoader="javafml"\nloaderVersion="[1,)"\nlicense="x"\n[[mods]]\nmodId="sodiumextras"\nversion="1.0.7"\n'
+        jar(mods / "sodiumextras.jar", {"META-INF/mods.toml": both, "META-INF/neoforge.mods.toml": both})
+        exp = jar_bytes({"META-INF/mods.toml": neo_toml("expandability")})
+        jar(mods / "artifacts.jar", {"META-INF/mods.toml": neo_toml("artifacts", ["expandability"]),
+                                     "META-INF/jars/expandability-forge-9.0.4.jar": exp,
+                                     "META-INF/jarjar/metadata.json": json.dumps({"jars": [{"path": "META-INF/jars/expandability-forge-9.0.4.jar"}]})})
+        lib = neo_toml("irons_lib").replace('version="1.0"', 'version="1.20.1-2.1.0"')
+        spells = neo_toml("irons_spellbooks", ["irons_lib"]).replace('versionRange="*"', 'versionRange="[1.20.1-2,1.20.1-3)"')
+        jar(mods / "irons_lib.jar", {"META-INF/mods.toml": lib})
+        jar(mods / "irons_spellbooks.jar", {"META-INF/mods.toml": spells})
+        emb = neo_toml("embeddium") + '[[mods]]\nmodId="rubidium"\nversion="1.0"\n'
+        jar(mods / "embeddium.jar", {"META-INF/mods.toml": emb})
+        h = manage.health(slug)
+        self.assertEqual([i["text"] for i in h["issues"]], [])
+        jar(mods / "rubidium.jar", {"META-INF/mods.toml": neo_toml("rubidium")})      # a real second copy still warns
+        self.assertTrue(any(i["kind"] == "conflict" for i in manage.health(slug)["issues"]))
+
+    def test_breaks_needs_a_known_version(self):
+        """Seen in a Fabric 26.3 pack: 'Sound Physics is incompatible with voicechat' because voicechat bundles
+        an API without a version, while Sound Physics only breaks voicechat_api older than 2.6.0."""
+        slug, d = self.pack(mc="26.3", loader="fabric", loader_ver="0.18.0")
+        mods = d / "minecraft/mods"
+        fmj = lambda **k: json.dumps({"schemaVersion": 1, "version": "1.0", **k})
+        api = jar_bytes({"fabric.mod.json": json.dumps({"schemaVersion": 1, "id": "voicechat_api"})})
+        jar(mods / "voicechat.jar", {"fabric.mod.json": fmj(id="voicechat", jars=[{"file": "META-INF/jars/api.jar"}]),
+                                     "META-INF/jars/api.jar": api})
+        jar(mods / "physics.jar", {"fabric.mod.json": fmj(id="physics", breaks={"voicechat_api": "<2.6.0", "voicechat": "*"})})
+        self.assertEqual([i["kind"] for i in manage.health(slug)["issues"]], ["conflict"])   # the "*" one is real
+
     def test_packs_move_out_of_mods(self):
         slug, d = self.pack(files=[{"path": "mods/r.zip", "server": True}])
         mods = d / "minecraft/mods"
@@ -351,6 +384,12 @@ class Servers(Base):
 
 
 class Updater(unittest.TestCase):
+    def test_minecraft_prefixed_versions(self):
+        self.assertIs(manage.maven_match("[1.20.1-2,1.20.1-3)", "1.20.1-2.1.0"), True)
+        self.assertIs(manage.maven_match("[1.20.1-2,1.20.1-3)", "1.20.1-3.0.1"), False)
+        self.assertIs(manage.maven_match("[1.20.1:4.8.2,)", "1.20.1:4.8.3"), True)
+        self.assertLess(manage.vparse("21.1.77-beta"), manage.vparse("21.1.77"))
+
     def test_version_order(self):
         self.assertGreater(updater.vtuple("3.0.10"), updater.vtuple("3.0.9"))
 
