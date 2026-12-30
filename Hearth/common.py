@@ -157,9 +157,22 @@ def register_cleanup(path):
         c["cleanup"].append(Path(path))
 
 
+CF_KEY_RE = re.compile(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}")    # a CurseForge key is a bcrypt-style string
+
+
+def clean_cf_key(k):
+    """What people paste is often more than the key: spaces, line breaks, quotes, "API key:", or invisible
+    characters copied from the web page (zero-width space, non-breaking space). CurseForge refuses all of
+    those, and characters outside Latin-1 even crashed the request. Keep only the key itself."""
+    s = re.sub(r"[^\x21-\x7e]", "", str(k or ""))         # drops whitespace and anything invisible or non-ASCII
+    m = CF_KEY_RE.search(s)
+    return m.group(0) if m else s.strip("\"'`<>")
+
+
 def own_cf_key():
-    """The user's own CurseForge key (Settings > Accounts & keys)."""
-    return re.sub(r"\s+", "", os.environ.get("CF_API_KEY") or cfg().get("cf_key", "")).strip("\"'`<>")
+    """The user's own CurseForge key (Settings > Accounts & keys). Cleaned on every read, so keys saved by
+    older versions with stray characters work without pasting them again."""
+    return clean_cf_key(os.environ.get("CF_API_KEY") or cfg().get("cf_key", ""))
 
 
 def app_cf_key():

@@ -197,6 +197,27 @@ class CurseForgeKey(Base):
         P.save_settings({"cf_key": self.OWN})
         self.assertEqual(common.any_cf_key(), self.OWN)
 
+    def test_pasted_key_is_cleaned(self):
+        for messy in (" " + self.OWN + "\n", "\u200b" + self.OWN + "\ufeff", '"' + self.OWN + '"',
+                      "API key: " + self.OWN, self.OWN[:7] + "\u00a0" + self.OWN[7:], "\t" + self.OWN + "\r\n"):
+            self.assertEqual(common.clean_cf_key(messy), self.OWN, repr(messy))
+        with common.cfg_edit:                               # saved by an older version: cleaned when read
+            c = common.cfg()
+            c["cf_key"] = "\u200b" + self.OWN
+            common.save_cfg(c)
+        self.assertEqual(common.own_cf_key(), self.OWN)
+        with self.assertRaisesRegex(ValueError, "doesn't look like"):
+            P.cf_test("123456")
+
+    def test_error_messages(self):
+        H = common.HttpError
+        self.assertIn("rejected this key", P.cf_problem(H(403, "")))
+        self.assertIn("rejected this key", P.cf_problem(H(400, "")))
+        self.assertIn("too many", P.cf_problem(H(429, "")))
+        self.assertIn("VPN", P.cf_problem(H(403, "<!DOCTYPE html><html>Cloudflare</html>")))
+        self.assertIn("built-in", P.cf_problem(H(403, ""), own=False))
+        self.assertIsNone(P.cf_problem(H(500, "")))
+
     def test_bad_key_file(self):
         self.file.write_text("<html>not a key</html>", encoding="utf-8")
         self.assertEqual(common.app_cf_key(), "")

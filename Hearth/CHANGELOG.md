@@ -2,6 +2,10 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## Unreleased
+- Fixed: CurseForge rejected some API keys that were pasted correctly. Copying from the website sometimes adds invisible characters (or a label such as "API key:"), and those made CurseForge refuse the key or made Hearth show a strange error. Hearth now keeps only the key itself, also for keys saved earlier, so they work without pasting them again.
+- Clearer messages when the problem isn't the key: too many requests, or a VPN or network that CurseForge blocks.
+
 ## 3.1.0
 - New: Settings is split into real tabs. Only one section shows at a time, the search looks through all of them, and links such as "Java settings" open the right tab.
 - Cleaner look on every page: calmer Install and Update buttons, quieter labels, consistent titles, sliders that match the theme, a smaller instance header and no repeated information.

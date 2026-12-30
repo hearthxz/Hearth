@@ -86,29 +86,48 @@ def clear_bg():
         p.unlink()
 
 
-def clean_key(k):
-    return re.sub(r"\s+", "", (k or "")).strip("\"'`<>")
+clean_key = common.clean_cf_key
 
 
 def cf_key():
     return common.any_cf_key()
 
 
-KEY_HELP = ("CurseForge rejected this key. Copy the whole key from console.curseforge.com > API keys "
-            "(it starts with $2a$10$ and is about 60 characters), not the project ID or the key's name.")
+KEY_COPY = ("Copy the whole key from console.curseforge.com > API keys (it starts with $2a$10$ and is "
+            "60 characters), not the project ID or the key's name.")
+KEY_HELP = "CurseForge rejected this key. " + KEY_COPY
+KEY_SHAPE = "That doesn't look like a CurseForge API key. " + KEY_COPY
+
+
+def cf_problem(e, own=True):
+    """Turns a CurseForge HTTP error into a message that says what the person can do."""
+    body = (e.body or "").lower()
+    if e.code == 429 or "rate limit" in body:
+        return "CurseForge says there were too many requests. Wait a few minutes, then try again."
+    if "<html" in body or "cloudflare" in body or "access denied" in body:
+        return ("CurseForge blocked the connection from this network before it looked at the key. "
+                "If you use a VPN or proxy, turn it off and try again.")
+    if e.code in (400, 401, 403):
+        return KEY_HELP if own else ("CurseForge rejected Hearth's built-in key. Update Hearth, or add your own "
+                                     "free key in Settings > Accounts & keys.")
+    return None
 
 
 def cf_test(key=None):
     k = clean_key(key) if key else cf_key()
     if not k:
         raise ValueError("Paste your CurseForge key first.")
+    if not common.CF_KEY_RE.fullmatch(k):
+        raise ValueError(KEY_SHAPE)
     try:
         http("https://api.curseforge.com/v1/games/432", None, {"x-api-key": k, "Accept": "application/json"}, timeout=20)
     except HttpError as e:
-        if e.code in (401, 403):
-            raise ValueError(f"{KEY_HELP} (CurseForge answered HTTP {e.code} for a {len(k)}-character key: "
-                             f"{str(e)[:90]}). If the key is brand new or was regenerated, make sure you copied "
-                             "the latest one, then try again.") from None
+        msg = cf_problem(e)
+        if msg == KEY_HELP:
+            msg += (" If the key is brand new or was just regenerated, copy it again with the copy button "
+                    f"on the console and try again. (CurseForge answered HTTP {e.code}.)")
+        if msg:
+            raise ValueError(msg) from None
         raise
 
 
@@ -119,10 +138,9 @@ def cf(path, data=None):
         return http("https://api.curseforge.com" + path, data,
                     {"x-api-key": cf_key(), "Accept": "application/json"})
     except HttpError as e:
-        if e.code in (401, 403):
-            raise RuntimeError(KEY_HELP if common.own_cf_key() else
-                               "CurseForge rejected Hearth's built-in key. Update Hearth, or add your own free key "
-                               "in Settings > Accounts & keys.") from None
+        msg = cf_problem(e, bool(common.own_cf_key()))
+        if msg:
+            raise RuntimeError(msg) from None
         raise
 
 
@@ -1357,8 +1375,8 @@ def _save_settings(b):
         c.pop("cf_key", None)
     if b.get("cf_key"):
         k = clean_key(b["cf_key"])
-        if not k.startswith("$2") or len(k) < 30:
-            raise ValueError(KEY_HELP)
+        if not common.CF_KEY_RE.fullmatch(k):
+            raise ValueError(KEY_SHAPE)
         c["cf_key"] = k
     if "ms_client_id" in b:
         cid = b["ms_client_id"].strip()
