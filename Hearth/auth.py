@@ -191,7 +191,9 @@ def get_account(uuid=None):
         try:
             t = http(MS + "/token", form={"grant_type": "refresh_token", "client_id": rec.get("client") or client_id(),
                                           "refresh_token": rec["refresh"], "scope": SCOPE})
-        except HttpError:
+        except HttpError as e:
+            if e.code >= 500 or e.code == 429:          # Microsoft's side: the sign-in itself is still good
+                raise
             raise RuntimeError("Your sign-in expired. Please sign in again from the Account tab.") from None
         rec["refresh"] = t.get("refresh_token", rec["refresh"])
         rec["mc_token"], rec["mc_exp"] = _xbox_chain(t["access_token"])

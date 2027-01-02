@@ -5,9 +5,9 @@
 /* ================= Hearth 3 design system =================
    Surfaces s1 < s2 < s3, one accent (--ac) with a lighter partner (--ac2), green = play / ok, red = danger.
    Animations use transform / opacity only; html.lite and reduced-motion switch them off. */
-:root{--bg:#0c0e13;--s1:#13161d;--s2:#1a1e27;--s3:#232836;--ln:#252b38;--ln2:#363e52;--fg:#e8ebf1;--mut:#8b93a5;--ac:#ff7a1a;--ac2:#ffb02e;--gr:#34d399;--gr2:#1fae79;--bad:#f87171;--warn:#fbbf24;--r:12px;--pre:#090b0f;--sw:#343c50;--on-ac:#2a1200;--rw:228px;--pad:30px;--gap:16px}
-:root[data-mode=black]{--bg:#000;--s1:#0a0a0c;--s2:#121215;--s3:#1b1b20;--ln:#1e1e24;--ln2:#34343e;--pre:#000;--sw:#2a2a33}
-:root[data-mode=light]{--bg:#f3f5f9;--s1:#fff;--s2:#f0f2f7;--s3:#e5e9f1;--ln:#dfe3ec;--ln2:#c4cbd9;--fg:#161a24;--mut:#626c82;--pre:#f7f8fb;--sw:#c3cad8;--warn:#b7791f;--gr:#11946a;--bad:#dc2626}
+:root{--bg:#0c0e13;--s1:#13161d;--s2:#1a1e27;--s3:#232836;--ln:#252b38;--ln2:#363e52;--fg:#e8ebf1;--mut:#8b93a5;--ac:#ff7a1a;--ac2:#ffb02e;--gr:#34d399;--gr2:#1fae79;--bad:#f87171;--warn:#fbbf24;--r:12px;--pre:#090b0f;--sw:#343c50;--on-ac:#2a1200;--rw:228px;--pad:30px;--gap:16px;--z:1;--vh:calc(1vh/var(--z));--vw:calc(1vw/var(--z));--pop:#161a23}
+:root[data-mode=black]{--bg:#000;--s1:#0a0a0c;--s2:#121215;--s3:#1b1b20;--ln:#1e1e24;--ln2:#34343e;--pre:#000;--sw:#2a2a33;--pop:#0d0d10}
+:root[data-mode=light]{--bg:#f3f5f9;--s1:#fff;--s2:#f0f2f7;--s3:#e5e9f1;--ln:#dfe3ec;--ln2:#c4cbd9;--fg:#161a24;--mut:#626c82;--pre:#f7f8fb;--sw:#c3cad8;--warn:#b7791f;--gr:#11946a;--bad:#dc2626;--pop:#fff}
 html.compact{--pad:20px;--gap:12px}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.5 var(--font,Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif);background:var(--bg);color:var(--fg);overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -21,10 +21,10 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke
 #bgl{position:fixed;inset:0;z-index:0;display:none;overflow:hidden;background:var(--bg)}#bgl i{position:absolute;inset:-40px;background-size:cover;background-position:center}
 #bgl::after{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--bg) calc(var(--dim,45)*1%),transparent)}
 html.hasbg #bgl{display:block;animation:fade .6s ease}
-html.hasbg #rail{background:color-mix(in srgb,var(--s1) 70%,transparent)!important;backdrop-filter:blur(18px)}
-html.hasbg .sec,html.hasbg .card,html.hasbg .hero,html.hasbg .tile,html.hasbg .wdg{background:color-mix(in srgb,var(--s1) 84%,transparent)!important}/* no blur per card: it made scrolling slow */
-html.hasbg .toast{background:color-mix(in srgb,var(--s1) 72%,transparent)!important;backdrop-filter:blur(14px)}
-html.hasbg .modal,html.hasbg .menu{background:color-mix(in srgb,var(--s1) 95%,transparent)!important}
+html.hasbg:not(.glass) #rail{background:color-mix(in srgb,var(--s1) 70%,transparent)!important;backdrop-filter:blur(18px)}
+html.hasbg:not(.glass) .sec,html.hasbg:not(.glass) .card,html.hasbg:not(.glass) .hero,html.hasbg:not(.glass) .tile,html.hasbg:not(.glass) .wdg{background:color-mix(in srgb,var(--s1) 84%,transparent)!important}/* no blur per card: it made scrolling slow */
+html.hasbg:not(.glass) .toast{background:color-mix(in srgb,var(--s1) 72%,transparent)!important;backdrop-filter:blur(14px)}
+html.hasbg:not(.glass) .modal,html.hasbg:not(.glass) .menu{background:color-mix(in srgb,var(--s1) 95%,transparent)!important}
 #bgl[data-p=aurora] i{background:radial-gradient(60% 50% at 20% 20%,#14b8a6aa,transparent),radial-gradient(50% 50% at 80% 30%,#8b5cf6aa,transparent),radial-gradient(60% 60% at 50% 95%,#3b82f688,transparent),#0b1020}
 #bgl[data-p=sunset] i{background:linear-gradient(160deg,#ff7a1a 0%,#e11d74 50%,#4c1d95 100%)}
 #bgl[data-p=ocean] i{background:linear-gradient(160deg,#0ea5e9,#1e3a8a 60%,#0b1020)}
@@ -65,7 +65,7 @@ html.hasbg .modal,html.hasbg .menu{background:color-mix(in srgb,var(--s1) 95%,tr
 .rb:hover{color:var(--fg);background:var(--s2)}.rb.on{color:var(--fg);background:var(--s3);font-weight:600}
 .rb .dot{width:7px;height:7px;border-radius:50%;background:var(--gr);flex:none}
 .tsp{flex:1}
-.tsearch{display:flex;align-items:center;gap:10px;width:min(300px,26vw);height:38px;border:1px solid var(--ln);background:var(--s2);color:var(--mut);border-radius:11px;padding:0 12px;cursor:text;font-size:13px}.tsearch:hover{border-color:var(--ln2)}.tsearch span{flex:1;text-align:left}.tsearch kbd{font-family:inherit;font-size:11px;white-space:nowrap;border:1px solid var(--ln2);border-radius:6px;padding:1px 6px}
+.tsearch{display:flex;align-items:center;gap:10px;width:min(300px,calc(26*var(--vw)));height:38px;border:1px solid var(--ln);background:var(--s2);color:var(--mut);border-radius:11px;padding:0 12px;cursor:text;font-size:13px}.tsearch:hover{border-color:var(--ln2)}.tsearch span{flex:1;text-align:left}.tsearch kbd{font-family:inherit;font-size:11px;white-space:nowrap;border:1px solid var(--ln2);border-radius:6px;padding:1px 6px}
 .ti{width:38px;height:38px;border:0;background:none;color:var(--mut);border-radius:10px;display:grid;place-items:center;cursor:pointer;position:relative;flex:none}.ti:hover,.ti.on{background:var(--s2);color:var(--fg)}.ti.lit{color:var(--ac2)}
 .ti .cnt{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--ac);color:var(--on-ac);font-size:10.5px;font-weight:700;display:grid;place-items:center}
 .ti svg.ring{position:absolute;inset:2px;width:34px;height:34px;transform:rotate(-90deg)}.ti svg.ring circle{fill:none;stroke-width:2.5}
@@ -73,17 +73,17 @@ html.hasbg .modal,html.hasbg .menu{background:color-mix(in srgb,var(--s1) 95%,tr
 .acc .nm{font-size:13px;line-height:1.2;text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acc .mut{display:block;font-size:11px;font-weight:400}
 .head{width:32px;height:32px;image-rendering:pixelated;border-radius:9px;background:var(--s3);flex:none}
 html.rc .rb .lbl,html.rc .acc .nm{display:none}html.rc .rb{padding:8px 10px}
-html.hasbg #rail{background:color-mix(in srgb,var(--s1) 70%,transparent)!important;backdrop-filter:blur(18px)}
+html.hasbg:not(.glass) #rail{background:color-mix(in srgb,var(--s1) 70%,transparent)!important;backdrop-filter:blur(18px)}
 
 /* downloads drawer: opens from the top bar over any page */
-#drawer{position:fixed;top:60px;right:0;bottom:0;width:min(460px,100vw);background:var(--s1);border-left:1px solid var(--ln2);z-index:45;display:flex;flex-direction:column;box-shadow:-24px 0 60px #0007;transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+#drawer{position:fixed;top:60px;right:0;bottom:0;width:min(460px,calc(100*var(--vw)));background:var(--s1);border-left:1px solid var(--ln2);z-index:45;display:flex;flex-direction:column;box-shadow:-24px 0 60px #0007;transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);visibility:hidden}
 #drawer.on{transform:none;visibility:visible}
 #drawer .dh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--ln)}#drawer .dh h2{margin:0;flex:1}
 #drawer .db{flex:1;overflow:auto;padding:6px 12px 18px}#drawer .sec{background:none;border:0;padding:8px 6px;margin:0}#drawer .sub{margin:14px 6px 2px}
 
 /* settings + account open as a full-screen sheet over the app */
 html.sheet #rail{display:none}
-.shead{position:sticky;top:-26px;z-index:6;display:flex;align-items:center;gap:14px;margin:-26px calc(50% - 50vw) 22px;padding:16px calc(50vw - 50%);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+.shead{position:sticky;top:-26px;z-index:6;display:flex;align-items:center;gap:14px;margin:-26px calc(50% - calc(50*var(--vw))) 22px;padding:16px calc(calc(50*var(--vw)) - 50%);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
 .shead h1{flex:1;font-size:20px}.shead .x{width:38px;height:38px}
 html.sheet #view{animation:sheetin .22s cubic-bezier(.2,.8,.2,1)}@keyframes sheetin{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
@@ -105,11 +105,12 @@ html.sheet #view{animation:sheetin .22s cubic-bezier(.2,.8,.2,1)}@keyframes shee
 .dk .dot{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--gr)}
 .dk.add{min-height:0;border-style:dashed;color:var(--mut);justify-content:center}.dk.add:hover{color:var(--fg);border-color:var(--ac)}
 .hcols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--gap);margin-top:18px;align-items:start}
+.hcols.one{grid-template-columns:minmax(0,1fr)}.hcols.one #trend{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 10px}
 @media(max-width:1000px){.hcols{grid-template-columns:minmax(0,1fr)}.stage .art{opacity:.35}}
 
 /* instance page: banner on top, tabs down the side, info panel under the tabs */
 .ilay{display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px;align-items:start;margin-top:20px}
-.vtabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.vtabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;max-height:calc(calc(100*var(--vh)) - 80px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .vtabs button{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--mut);padding:9px 12px;border-radius:10px;cursor:pointer;text-align:left;font-size:13.5px;position:relative}
 .vtabs button:hover{background:var(--s2);color:var(--fg)}.vtabs button.on{background:var(--s3);color:var(--fg);font-weight:600}
 .vtabs .cnt{margin-left:auto;font-size:11px;background:var(--s3);border-radius:9px;padding:0 7px}.vtabs .cnt.w{background:color-mix(in srgb,var(--ac) 22%,transparent);color:var(--ac2)}
@@ -120,7 +121,7 @@ html.sheet #view{animation:sheetin .22s cubic-bezier(.2,.8,.2,1)}@keyframes shee
 
 /* browse pages (Library, Discover): filters on the left, results on the right */
 .blay{display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;align-items:start}
-.fpan{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px 2px;scrollbar-width:none}
+.fpan{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;max-height:calc(calc(100*var(--vh)) - 80px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px 2px;scrollbar-width:none}
 .fpan .fl{font-size:12.5px;color:var(--mut);font-weight:600;margin:14px 2px 5px}.fpan .fl:first-child{margin-top:0}
 .fpan input,.fpan select{width:100%}
 .fpan .fb{display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--mut);padding:7px 10px;border-radius:9px;cursor:pointer;text-align:left;font-size:13.5px}
@@ -203,7 +204,7 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 .banner{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:12px;border:1px solid var(--ln);background:var(--s1);margin-bottom:var(--gap)}
 .banner.e{border-color:color-mix(in srgb,var(--bad) 40%,var(--ln));background:color-mix(in srgb,var(--bad) 7%,var(--s1))}.banner.e>svg{color:var(--bad)}
 .banner.w{border-color:color-mix(in srgb,var(--warn) 40%,var(--ln));background:color-mix(in srgb,var(--warn) 7%,var(--s1))}.banner.w>svg{color:var(--warn)}
-.banner.i>svg{color:var(--ac2)}.banner>svg{margin-top:2px}
+.banner.i>svg{color:var(--ac2)}.banner.g{border-color:color-mix(in srgb,var(--gr) 45%,var(--ln));background:color-mix(in srgb,var(--gr) 9%,var(--s1))}.banner.g>svg{color:var(--gr)}.banner>svg{margin-top:2px}
 
 /* instance cards */
 .card.inst{overflow:hidden}
@@ -268,7 +269,7 @@ input.sw:checked{background:var(--gr2)}input.sw:checked::after{transform:transla
 .selbar{position:sticky;bottom:12px;display:flex;gap:10px;align-items:center;background:var(--s3);border:1px solid var(--ln2);border-radius:14px;padding:10px 14px;box-shadow:0 14px 40px #0008;margin-top:12px;animation:rise .2s ease;z-index:5}
 .issue{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-top:1px solid var(--ln)}.issue:first-child{border-top:0}
 .issue svg{margin-top:2px}.issue.error>svg{color:var(--bad)}.issue.warn>svg{color:var(--warn)}
-pre{background:var(--pre);border:1px solid var(--ln);border-radius:12px;padding:14px;height:340px;overflow:auto;font:12px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;margin:0 0 12px;white-space:pre-wrap;word-break:break-all}#glog.none{height:auto;color:var(--mut)}#con{height:clamp(220px,calc(100vh - 480px),620px)}
+pre{background:var(--pre);border:1px solid var(--ln);border-radius:12px;padding:14px;height:340px;overflow:auto;font:12px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;margin:0 0 12px;white-space:pre-wrap;word-break:break-all}#glog.none{height:auto;color:var(--mut)}#con{height:clamp(220px,calc(calc(100*var(--vh)) - 480px),620px)}
 textarea.code{font:12.5px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;min-height:440px;tab-size:2;white-space:pre;background:var(--pre)}
 .cfgl{display:grid;grid-template-columns:280px 1fr;gap:var(--gap);align-items:start}@media(max-width:900px){.cfgl{grid-template-columns:minmax(0,1fr)}}
 .cfgl .list{max-height:560px;overflow:auto;padding:6px}.cf{padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cf:hover{background:var(--s2)}.cf.on{background:var(--s3);color:var(--fg)}
@@ -284,7 +285,7 @@ textarea.code{font:12.5px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace;m
 
 /* settings */
 .slay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
-.snav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.snav{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;max-height:calc(calc(100*var(--vh)) - 90px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .snav button{display:flex;gap:10px;align-items:center;border:0;background:none;color:var(--mut);padding:9px 12px;border-radius:10px;cursor:pointer;text-align:left;font-size:13.5px}.snav button:hover{background:var(--s2);color:var(--fg)}.snav button.on{background:var(--s3);color:var(--fg);font-weight:600}
 .srow{display:flex;gap:16px;align-items:center;padding:14px 0}.srow:not(.hid)~.srow,.srow:not(.hid)~div>.srow{border-top:1px solid var(--ln)}
 .spane>h2{font-size:20px;letter-spacing:-.3px;margin:0 0 2px}.spane>p.mut{margin:0;font-size:13px}.spane>.sec{margin-top:14px;padding:8px 20px}.spane:not(.hid)~.spane{margin-top:26px}.sbody{min-width:0}
@@ -303,7 +304,7 @@ html.sheet .snav{top:70px}
 .prose blockquote{margin:10px 0;padding:4px 14px;border-left:3px solid var(--ln2);color:var(--mut)}.prose table{border-collapse:collapse;display:block;overflow:auto}.prose td,.prose th{border:1px solid var(--ln);padding:6px 10px}.prose hr{border:0;border-top:1px solid var(--ln);margin:18px 0}
 .prose a{color:var(--ac2);cursor:pointer;text-decoration:underline}.prose ul,.prose ol{padding-left:24px}.prose details{border:1px solid var(--ln);border-radius:10px;padding:8px 12px;margin:8px 0}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal figure{margin:0;cursor:zoom-in}.gal img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--ln);transition:transform .15s}.gal img:hover{transform:scale(1.02)}.gal figcaption{font-size:12px;color:var(--mut);margin-top:4px}
-.lb{position:fixed;inset:0;z-index:80;background:#000d;display:grid;place-items:center;cursor:zoom-out;animation:fade .15s}.lb img{max-width:92vw;max-height:90vh;border-radius:12px}
+.lb{position:fixed;inset:0;z-index:80;background:#000d;display:grid;place-items:center;cursor:zoom-out;animation:fade .15s}.lb img{max-width:calc(92*var(--vw));max-height:calc(90*var(--vh));border-radius:12px}
 .kv{display:grid;gap:12px}.kv .k{font-size:12.5px;color:var(--mut);font-weight:600;margin-bottom:4px}.tags{display:flex;gap:6px;flex-wrap:wrap}.tags .chip{margin:0}
 .vrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--ln)}.vrow:first-child{border-top:0}
 .more{display:flex;gap:10px;align-items:center;justify-content:center;padding:22px;color:var(--mut);cursor:pointer}
@@ -323,9 +324,9 @@ canvas.sk{image-rendering:pixelated;display:block;margin:0 auto 8px}
 
 /* overlays */
 .mask{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;animation:fade .15s ease}
-.modal{background:var(--s1);border:1px solid var(--ln2);border-radius:16px;padding:24px;width:min(560px,92vw);max-height:90vh;overflow:auto;box-shadow:0 30px 80px #000c;animation:pop .2s cubic-bezier(.2,.8,.3,1.05)}
-.modal.wide{width:min(760px,94vw)}.modal>h2{margin-bottom:14px;font-size:18px}
-#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;width:min(380px,90vw)}
+.modal{background:var(--s1);border:1px solid var(--ln2);border-radius:16px;padding:24px;width:min(560px,calc(92*var(--vw)));max-height:calc(90*var(--vh));overflow:auto;box-shadow:0 30px 80px #000c;animation:pop .2s cubic-bezier(.2,.8,.3,1.05)}
+.modal.wide{width:min(760px,calc(94*var(--vw)))}.modal>h2{margin-bottom:14px;font-size:18px}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;width:min(380px,calc(90*var(--vw)))}
 .toast{padding:11px 14px;border-radius:12px;background:var(--s2);border:1px solid var(--ln2);box-shadow:0 10px 30px #0008;animation:slidein .24s cubic-bezier(.2,.8,.3,1);transition:opacity .25s,transform .25s}.toast .trow{display:flex;gap:10px;align-items:center}.toast .tm{flex:1;min-width:0;overflow-wrap:anywhere}.toast.out{opacity:0;transform:translateX(26px)}
 .toast.err{border-color:color-mix(in srgb,var(--bad) 45%,var(--ln2))}.toast.err .tm{color:var(--bad)}
 .toast .ib{background:none;border:0;color:var(--mut);cursor:pointer;padding:3px;border-radius:7px;display:grid;place-items:center}.toast .ib:hover{background:var(--s3);color:var(--fg)}.toast .ib svg{width:16px;height:16px}
@@ -333,7 +334,7 @@ canvas.sk{image-rendering:pixelated;display:block;margin:0 auto 8px}
 .toast .pbar{height:4px}
 .opt{padding:13px 16px;border:1px solid var(--ln);border-radius:12px;cursor:pointer;background:var(--s2);transition:border-color .12s}.opt:hover{border-color:var(--ln2)}
 .opt.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,var(--s2))}
-.ck{width:min(620px,92vw);background:var(--s1);border:1px solid var(--ln2);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px #000c;animation:pop .14s ease}
+.ck{width:min(620px,calc(92*var(--vw)));background:var(--s1);border:1px solid var(--ln2);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px #000c;animation:pop .14s ease}
 .ck input{width:100%;border:0;border-bottom:1px solid var(--ln);border-radius:0;padding:16px 20px;font-size:16px;background:transparent}
 .ck .it{display:flex;gap:12px;align-items:center;padding:10px 20px;cursor:pointer}.ck .it.on{background:var(--s3)}.ck .it .mut{margin-left:auto}
 .ck .none{padding:22px;color:var(--mut);text-align:center}.ck .hint{padding:8px 20px;border-top:1px solid var(--ln);color:var(--mut);font-size:12px}
@@ -341,6 +342,69 @@ canvas.sk{image-rendering:pixelated;display:block;margin:0 auto 8px}
 .sbi{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--s2);border-radius:20px;padding:4px 12px;cursor:pointer;color:var(--fg)}.sbi:hover{background:var(--s3)}
 button:focus-visible,.card:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .enter{animation:rise .26s cubic-bezier(.2,.7,.2,1)}.fadein{animation:fade .18s ease}
+/* ================= Hearth 3.2: liquid glass =================
+   Glass = translucent fill + bright upper edge + soft shadow. Only what floats over content blurs it (top bar, sheets,
+   menus, dialogs, toasts); cards never do, that made scrolling slow. The light behind the glass glides to a new place
+   when you change page and then rests, so an idle window costs nothing. html.lite never gets the glass class. */
+#rail{position:absolute;top:12px;left:var(--pad);right:var(--pad);border:1px solid var(--ln);border-radius:20px;padding:0 8px 0 14px}
+#view{padding-top:96px}html.sheet #view{padding-top:26px}
+#warn{margin:84px var(--pad) 0;border:1px solid var(--ln);border-radius:14px}#warn[style*=block]+#view{padding-top:20px}html.sheet #warn{margin-top:12px}
+.vtabs,.fpan{top:0;max-height:calc(100*var(--vh) - 110px)}
+#drawer{top:84px;right:12px;bottom:12px;width:min(460px,calc(100*var(--vw) - 24px));border:1px solid var(--ln2);border-radius:22px;overflow:hidden}
+.rb,.seg button,.vtabs button,.snav button,.fpan .fb{position:relative;isolation:isolate}
+.rb.on,.seg button.on,.vtabs button.on,.snav button.on{background:none;box-shadow:none}
+.rb.on::before,.seg button.on::before,.vtabs button.on::before,.snav button.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--s3);transform-origin:0 0}
+.btn,.card.hv,.dk,.opt,.pill,.bgt,.ti{transition:background .18s,border-color .18s,color .18s,transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .25s}
+.btn:active,.pill:active,.ti:active{transform:scale(.94);transition-duration:.18s,.18s,.18s,.08s,.2s}
+.enter{animation:none}.enter>*{animation:rise .5s cubic-bezier(.2,.9,.25,1) backwards}.enter>:nth-child(2){animation-delay:.05s}.enter>:nth-child(3){animation-delay:.1s}.enter>:nth-child(n+4){animation-delay:.15s}
+.enter>.shead{animation:none}.still>*{animation:none}
+.stage .art{animation:artin .9s cubic-bezier(.2,.9,.25,1) backwards}.still .stage .art{animation:none}
+@keyframes artin{from{opacity:0;transform:translateY(-50%) translateX(70px) rotate(4deg) scale(.9)}}
+.modal,.ck,.menu{animation:pop .32s cubic-bezier(.25,1.35,.4,1)}.toast{animation:slidein .4s cubic-bezier(.25,1.3,.4,1)}
+#drawer{transition:transform .42s cubic-bezier(.25,1.1,.35,1),visibility 0s .42s}#drawer.on{transition:transform .42s cubic-bezier(.25,1.1,.35,1)}
+option{background:var(--pop);color:var(--fg)}.badge{border-color:var(--pop)}.swatch{box-shadow:inset 0 0 0 2px var(--pop)}
+
+#bgl b{position:absolute;display:none;width:calc(75*var(--vw));height:calc(75*var(--vw));left:0;top:0;border-radius:50%;transition:transform 1.8s cubic-bezier(.3,.9,.3,1);will-change:transform}
+html.glass:not(.hasbg) #bgl{display:block}html.glass:not(.hasbg) #bgl::after,html.glass:not(.hasbg) #bgl i{display:none}html.glass:not(.hasbg) #bgl b{display:block}
+#bgl b:nth-of-type(1){background:radial-gradient(closest-side,color-mix(in srgb,var(--ac) 34%,transparent),transparent);transform:translate(45%,-45%)}
+#bgl b:nth-of-type(2){background:radial-gradient(closest-side,color-mix(in srgb,var(--ac3,#3b5bdb) 36%,transparent),transparent);transform:translate(-35%,20%)}
+#bgl b:nth-of-type(3){background:radial-gradient(closest-side,color-mix(in srgb,var(--ac2) 18%,transparent),transparent);transform:translate(70%,35%)}
+#bgl[data-at=library] b:nth-of-type(1),#bgl[data-at=instance] b:nth-of-type(1){transform:translate(-30%,-45%)}#bgl[data-at=library] b:nth-of-type(2),#bgl[data-at=instance] b:nth-of-type(2){transform:translate(60%,10%)}
+#bgl[data-at=discover] b:nth-of-type(1),#bgl[data-at=detail] b:nth-of-type(1){transform:translate(10%,25%)}#bgl[data-at=discover] b:nth-of-type(2),#bgl[data-at=detail] b:nth-of-type(2){transform:translate(55%,-40%)}
+#bgl[data-at=servers] b:nth-of-type(1){transform:translate(65%,20%)}#bgl[data-at=servers] b:nth-of-type(2){transform:translate(-10%,-45%)}
+#bgl[data-at=settings] b:nth-of-type(1),#bgl[data-at=account] b:nth-of-type(1){transform:translate(-40%,15%)}#bgl[data-at=settings] b:nth-of-type(2),#bgl[data-at=account] b:nth-of-type(2){transform:translate(40%,-35%)}
+
+html.glass{--s1:#ffffff0e;--s2:#ffffff12;--s3:#ffffff21;--ln:#ffffff1c;--ln2:#ffffff38;--mut:#a9b1c3;--pre:#00000059;--sw:#ffffff38;--edge:inset 0 1px 0 #ffffff2e,inset 1px 0 0 #ffffff0f,inset 0 -1px 0 #0000002e;--lift:0 10px 34px #00000038;--float:color-mix(in srgb,var(--pop) 70%,transparent)}
+html.glass[data-mode=black]{--s1:#ffffff0a;--s2:#ffffff0f;--s3:#ffffff1c}html.glass[data-mode=black] #bgl b{opacity:.5}
+html.glass[data-mode=light]{--s1:#ffffff8c;--s2:#ffffff99;--s3:#ffffffe0;--ln:#1b254022;--ln2:#1b25403d;--mut:#515b70;--pre:#ffffff99;--sw:#1b254045;--edge:inset 0 1px 0 #fff,inset 1px 0 0 #ffffffb3;--lift:0 10px 30px #1b25401f;--float:color-mix(in srgb,var(--pop) 76%,transparent)}
+html.glass.hasbg{--s1:color-mix(in srgb,var(--bg) 52%,transparent)}html.glass.hasbg[data-mode=light]{--s1:#ffffffad}
+html.glass #rail{background:var(--float);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--edge),var(--lift);border-color:var(--ln2)}
+html.glass #drawer,html.glass .menu,html.glass .toast,html.glass .selbar,html.glass #saved{background:var(--float);backdrop-filter:blur(26px) saturate(1.7);box-shadow:var(--edge),0 18px 50px #0006}
+html.glass .modal,html.glass .ck{background:color-mix(in srgb,var(--pop) 82%,transparent);backdrop-filter:blur(34px) saturate(1.8);box-shadow:var(--edge),0 30px 90px #0009;border-radius:24px}
+html.glass .mask{background:#0006}html.glass .shead{background:color-mix(in srgb,var(--bg) 62%,transparent)}
+html.glass .card,html.glass .sec,html.glass .wdg,html.glass .tile,html.glass .hero,html.glass .stage,html.glass .dk,html.glass .banner{box-shadow:var(--edge),var(--lift);border-radius:20px}
+html.glass .stage,html.glass .hero{border-radius:28px;background:linear-gradient(120deg,color-mix(in srgb,var(--cc,var(--ac)) 24%,transparent),var(--s1) 62%)}
+html.glass.hasbg .stage,html.glass.hasbg .hero{background:linear-gradient(120deg,color-mix(in srgb,var(--cc,var(--ac)) 30%,var(--s1)),var(--s1) 62%)}
+html.glass .stage .shade{background:none}html.glass .card.ml,html.glass #drawer .sec{box-shadow:none}html.glass .card.ml{box-shadow:var(--edge)}
+html.glass .card.hv:hover,html.glass .dk:hover{background:var(--s2);box-shadow:var(--edge),0 18px 44px #0005;transform:translateY(-4px)}
+html.glass .dk.on{box-shadow:var(--edge),0 0 0 1px var(--cc) inset,0 10px 30px color-mix(in srgb,var(--cc) 28%,transparent)}
+html.glass .btn,html.glass .seg,html.glass .tsearch{box-shadow:var(--edge)}html.glass .btn{border-radius:13px}html.glass .btn.sm{border-radius:11px}html.glass .btn.big{border-radius:17px}html.glass .btn.gh{box-shadow:none}html.glass .btn.gh:hover{box-shadow:var(--edge)}
+html.glass .split .btn:first-child{border-radius:17px 0 0 17px}html.glass .split .btn:last-child{border-radius:0 17px 17px 0}
+html.glass .btn.p,html.glass .btn.pq:hover,html.glass .card.hv:hover .btn.pq{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 84%,#fff),var(--ac));box-shadow:inset 0 1px 0 #ffffff80,0 8px 22px color-mix(in srgb,var(--ac) 34%,transparent)}
+html.glass .btn.g{background:linear-gradient(180deg,#22a06f,#14805a);box-shadow:inset 0 1px 0 #ffffff66,0 8px 22px #14805a59}
+html.glass .rb.on::before,html.glass .seg button.on::before,html.glass .vtabs button.on::before,html.glass .snav button.on::before{box-shadow:var(--edge),0 4px 14px #0003}
+html.glass .seg,html.glass .rb,html.glass input:not([type]),html.glass input[type=text],html.glass input[type=search],html.glass input[type=password],html.glass input[type=number],html.glass select{border-radius:13px}html.glass .ck input{border-radius:0}html.glass .seg button{border-radius:10px}
+html.glass .dc .bn::after{display:none}html.glass .dc .bn{-webkit-mask:linear-gradient(#000 45%,transparent);mask:linear-gradient(#000 45%,transparent)}html.glass .dc .av{box-shadow:0 4px 14px #0006}
+html.glass ::-webkit-scrollbar-thumb{border-color:transparent;background-clip:padding-box}
+#splash{background:radial-gradient(60% 60% at 50% 42%,#3a1a08,#0c0e13 70%)}
+
+/* 3.2 additions */
+.ilay>div:first-child{position:sticky;top:0;align-self:start}.ilay .vtabs{position:static;max-height:none}html:has(#sb.on) #toasts{bottom:54px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.shot{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--ln);background:var(--s2);cursor:zoom-in;aspect-ratio:16/9;content-visibility:auto}
+.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.2,.9,.25,1)}.shot:hover img{transform:scale(1.05)}.shot .cap{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:6px;padding:20px 8px 6px 12px;color:#fff;font-size:12px;background:linear-gradient(transparent,#000b)}.shot .cap .btn{color:#fff}
+.lb .nv{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fffc;font-size:13px}
+#dropz{position:fixed;inset:14px;z-index:95;border:2px dashed var(--ac);border-radius:28px;display:grid;place-items:center;text-align:center;background:color-mix(in srgb,var(--pop) 78%,transparent);backdrop-filter:blur(14px);pointer-events:none;animation:fade .15s}#dropz svg{width:44px;height:44px;color:var(--ac2)}#dropz b{display:block;font-size:20px;margin:10px 0 2px}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.plr{display:flex;align-items:center;gap:8px;padding:6px 0}
 html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:1080px){.acc .nm{display:none}}.row2>.acts.m0{flex:none;flex-wrap:nowrap}
@@ -349,9 +413,9 @@ html.lite *,html.lite *::before,html.lite *::after{animation:none!important;tran
 <div id=app>
 <header id=rail></header>
 <main><div id=warn></div><div id=view></div><div id=sb></div></main></div>
-<div id=bgl><i></i></div><div id=splash><div class=in><img src=/icon.png alt=""><div class=t>HEARTH</div><div class=b><i></i></div></div></div><div id=toasts></div><aside id=drawer></aside><div id=saved>&#10003; Saved</div><datalist id=javas></datalist><datalist id=groups></datalist>
+<div id=bgl><i></i><b></b><b></b><b></b></div><div id=splash><div class=in><img src=/icon.png alt=""><div class=t>HEARTH</div><div class=b><i></i></div></div></div><div id=toasts></div><aside id=drawer></aside><div id=saved>&#10003; Saved</div><datalist id=javas></datalist><datalist id=groups></datalist>
 <script>
-const IC={
+const IC={image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L5 21"/>',
 home:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
 library:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
 discover:'<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
@@ -383,7 +447,6 @@ clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
 image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
 hdd:'<line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/>',
 key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
-music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
 game:'<line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/>',
 chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 brush:'<path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/>',
@@ -413,8 +476,8 @@ const btn=(l,f,c,ic,title)=>el('button',{class:'btn '+(c||''),onclick:f,title:ti
 const chip=(t,c,ic)=>el('span',{class:'chip '+(c||'')},ic?icon(ic):null,t);
 const openUrl=u=>post('/api/url',{url:u});
 const openDir=(slug,what,extra)=>post('/api/open',Object.assign({slug,what},extra||{}));
-function toast(m,err,act){const t=el('div',{class:'toast'+(err?' err':'')},el('div',{class:'trow'},el('span',{class:'tm'},m),act?el('button',{class:'ta',onclick:()=>{close();act.run()}},act.label):null,el('button',{class:'ib',title:'Dismiss',onclick:()=>close()},icon('x'))));
-  const close=()=>{t.classList.add('out');setTimeout(()=>t.remove(),260)};$('toasts').prepend(t);setTimeout(close,act?9000:err?8000:4500)}
+function toast(m,err,act,stay){const t=el('div',{class:'toast'+(err?' err':'')},el('div',{class:'trow'},el('span',{class:'tm'},m),act?el('button',{class:'ta',onclick:()=>{close();act.run()}},act.label):null,el('button',{class:'ib',title:'Dismiss',onclick:()=>close()},icon('x'))));
+  const close=()=>{t.classList.add('out');setTimeout(()=>t.remove(),260)};$('toasts').prepend(t);setTimeout(close,stay?stay:act?9000:err?8000:4500)}
 function savedPing(){const e=$('saved');e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(savedPing.t);savedPing.t=setTimeout(()=>e.classList.remove('on'),1400)}
 function modal(title,body,onOk,okLabel='Save',okc='p',cancelLabel='Cancel',wide){
   const close=()=>{if(!m.isConnected)return;m.remove();removeEventListener('keydown',key,true);if(close.onclose)close.onclose()};
@@ -427,49 +490,6 @@ function modal(title,body,onOk,okLabel='Save',okc='p',cancelLabel='Cancel',wide)
 function ask(title,text,okLabel='Delete',okc='dd'){return new Promise(res=>{let ok=false;const c=modal(title,typeof text==='string'?el('p',{class:'mut',style:'margin:0;font-size:14px'},text):text,()=>{ok=true},okLabel,okc);c.onclose=()=>res(ok)})}
 /* trash with undo: every delete goes to Hearth's trash for 7 days */
 function undoToast(msg,ids){ids=[].concat(ids).filter(Boolean);toast(msg,0,ids.length?{label:'Undo',run:async()=>{for(const id of ids)await post('/api/trash/restore',{id});toast('Restored');refreshTab()}}:null)}
-
-/* ---------------- sound: everything is synthesised, no audio files ---------------- */
-const AU={ctx:null,cfg:{ui:true,uivol:60,music:true,mvol:25,song:'ambient'},playing:false,timer:0,chord:0,mi:3,want:false};
-const PENT=[261.63,293.66,329.63,392,440,523.25,587.33,659.25,783.99];
-const CHORDS=[[130.81,164.81,196,246.94],[110,130.81,164.81,196],[87.31,110,130.81,164.81],[98,123.47,146.83,164.81]];
-function auInit(){if(AU.ctx)return AU.ctx;const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
-  try{const c=AU.ctx=new C({latencyHint:'playback'});AU.comp=c.createDynamicsCompressor();AU.comp.connect(c.destination);
-    AU.sfx=c.createGain();AU.sfx.connect(AU.comp);AU.mus=c.createGain();AU.mus.gain.value=0;AU.mus.connect(AU.comp);
-    const n=Math.floor(c.sampleRate*3),buf=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.8)}
-    AU.rev=c.createConvolver();AU.rev.buffer=buf;const rg=c.createGain();rg.gain.value=.6;AU.rev.connect(rg);rg.connect(AU.mus);
-    AU.dry=c.createGain();AU.dry.gain.value=.65;AU.dry.connect(AU.mus);AU.ambIn=c.createGain();AU.ambIn.connect(AU.rev);AU.ambIn.connect(AU.dry);return c}catch(e){return null}}
-function tone(f,t,dur,vol,type,dests,att=.015){const c=AU.ctx,o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);dests.forEach(d=>g.connect(d));o.start(t);o.stop(t+dur+.05)}
-const auLive=()=>AU.ctx&&AU.ctx.state==='running';
-function sfx(kind){if(!AU.cfg.ui||!auLive())return;const c=AU.ctx,t=c.currentTime+.01,v=AU.cfg.uivol/100*.3;
-  const out=[AU.sfx],wet=[AU.sfx,AU.rev];
-  if(kind==='start'){/* 3.0.2: start chime at about half its old loudness */[523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(f,t+i*.13,1.5,v*.45,'sine',wet,.03);tone(f*2,t+i*.13,.8,v*.08,'sine',out,.03)})}
-  else if(kind==='done'){tone(783.99,t,.9,v*.8,'sine',wet);tone(1174.66,t+.09,1.1,v*.7,'sine',wet)}
-  else if(kind==='err'){tone(246.94,t,.6,v*.8,'triangle',out);tone(196,t+.12,.8,v*.7,'triangle',out)}
-  else if(kind==='tick'){tone(1500,t,.05,v*.28,'sine',out,.004)}}
-function padChord(){if(!AU.playing)return;const c=AU.ctx,t=c.currentTime+.05,ch=CHORDS[AU.chord++%CHORDS.length];
-  ch.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();o.type=i%2?'triangle':'sine';o.frequency.value=f*(1+(Math.random()-.5)*.003);lp.type='lowpass';lp.frequency.value=650;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+3.5);g.gain.linearRampToValueAtTime(.05,t+9);g.gain.linearRampToValueAtTime(0,t+14);o.connect(lp);lp.connect(g);g.connect(AU.ambIn);o.start(t);o.stop(t+14.2)})}
-function pluck(){if(!AU.playing)return;const c=AU.ctx,t=c.currentTime+.05;AU.mi=Math.max(0,Math.min(PENT.length-1,AU.mi+Math.round((Math.random()-.5)*5)));
-  const f=PENT[AU.mi],d=[AU.ambIn];tone(f,t,5.5,.07,'sine',d,.01);tone(f*2,t,2.2,.016,'sine',d,.01);tone(f*3,t,1,.006,'sine',d,.01);
-  if(Math.random()<.28){const g=PENT[Math.max(0,AU.mi-2)];tone(g,t+.55,5,.05,'sine',d,.01)}}
-function musicLoop(){if(!AU.playing)return;let n=0;const run=()=>{if(!AU.playing)return;if(n%3===0)padChord();if(Math.random()<.8)pluck();n++;AU.timer=setTimeout(run,4000+Math.random()*3500)};run()}
-function startSong(){const a=AU.cfg,songs=S.settings.songs||[],all=a.song==='shuffle';const list=all?songs:songs.filter(s=>s.id===a.song);if(!list.length)return false;
-  if(!AU.el){AU.el=new Audio();AU.el.crossOrigin='anonymous';AU.srcn=AU.ctx.createMediaElementSource(AU.el);AU.srcn.connect(AU.mus);AU.el.addEventListener('ended',()=>{if(AU.playing&&AU.cur==='shuffle')startSong()})}
-  const pool=all&&list.length>1?list.filter(s=>s.id!==AU.last):list,pick=pool[Math.floor(Math.random()*pool.length)];AU.last=pick.id;AU.el.loop=!all;AU.el.src='/api/musicfile?id='+encodeURIComponent(pick.id);AU.el.play().catch(()=>{});return true}
-function auStart(){const c=AU.ctx;AU.playing=true;AU.cur=AU.cfg.song||'ambient';AU.ambIn.gain.cancelScheduledValues(0);
-  if(AU.cur!=='ambient'&&startSong()){AU.ambIn.gain.setTargetAtTime(0,c.currentTime,.2);return}
-  AU.cur='ambient';AU.ambIn.gain.setTargetAtTime(1,c.currentTime,.3);musicLoop()}
-function auHalt(){AU.playing=false;clearTimeout(AU.timer);if(AU.el)AU.el.pause();if(AU.ambIn)AU.ambIn.gain.setTargetAtTime(0,AU.ctx.currentTime,.25)}
-function auMusic(on){if(!auInit())return;const c=AU.ctx;AU.want=on;
-  if(on&&!AU.playing){c.resume().then(()=>{if(!AU.want||AU.playing||c.state!=='running')return;auStart()})}
-  if(on)AU.mus.gain.setTargetAtTime(AU.cfg.mvol/100*.9,c.currentTime,1.5);
-  else if(AU.playing){AU.mus.gain.setTargetAtTime(0,c.currentTime,.7);auHalt()}}
-const audioCfg=()=>Object.assign({ui:true,uivol:60,music:true,mvol:25},S.settings.audio||{});
-function auSync(){const a=audioCfg();AU.cfg=a;if(!booted)return;
-  const want=a.music&&a.mvol>0&&!document.hidden&&!S.packs.some(p=>p.playing);if(want!==AU.want||(want&&AU.ctx))auMusic(want);
-  if(AU.playing&&AU.ctx&&(a.song||'ambient')!==AU.cur){auHalt();setTimeout(()=>{if(AU.want&&!AU.playing)auStart()},350)}}
-['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().then(auSync);else if(!AU.ctx){auInit();auSync()}},{capture:true}));
-addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.btn,.rb,.opt,.swatch,.bgt,.seg button,.tabs button,.pill,.pin'))sfx('tick')},{capture:true});
 
 /* ---------------- theme ---------------- */
 const PRESETS=[['Ember','#ff7a1a'],['Gold','#eab308'],['Emerald','#10b981'],['Sky','#06b6d4'],['Ocean','#3b82f6'],['Violet','#8b5cf6'],['Pink','#ec4899'],['Rose','#f43f5e']];
@@ -484,7 +504,7 @@ function applyTheme(t){t=mkTheme(t);const r=document.documentElement;r.dataset.m
   const[hh,s,l]=hex2hsl(t.accent);r.style.setProperty('--ac',t.accent);r.style.setProperty('--ac2',hsl2hex((hh+22)%360,Math.min(100,s),Math.min(76,l+12)));
   const lum=(c=>{const v=[1,3,5].map(i=>{const x=parseInt(c.slice(i,i+2),16)/255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]})(t.accent);
   r.style.setProperty('--on-ac',lum>.35?'#1a0e00':'#ffffff');
-  r.style.setProperty('--font',(FONTS.find(f=>f[0]===t.font)||FONTS[0])[2]);r.style.zoom=t.scale;
+  r.style.setProperty('--font',(FONTS.find(f=>f[0]===t.font)||FONTS[0])[2]);r.style.zoom=t.scale;ZOOM=t.scale||1;r.style.setProperty('--z',ZOOM);r.style.setProperty('--ac3',hsl2hex((hh+205)%360,Math.min(75,s),48));
   const b=t.bg,L=$('bgl'),on=b.kind==='preset'||b.kind==='image';r.classList.toggle('hasbg',on);
   if(on){L.dataset.p=b.kind==='preset'?b.preset:'img';L.style.setProperty('--dim',b.dim);const i=L.firstChild;i.style.filter=b.blur?`blur(${b.blur}px)`:'';
     i.style.backgroundImage=b.kind==='image'?`url(/api/bgfile?v=${b.ver})`:''}}
@@ -494,6 +514,16 @@ const hueOf=p=>p.color||`hsl(${hue(p.name)} 70% 50%)`;
 function avatar(p,size){const c=p.color;const bg=p.icon?`url("${String(p.icon).replace(/"/g,'%22')}")`:c?`linear-gradient(135deg,${c},color-mix(in srgb,${c} 55%,#000))`:`linear-gradient(135deg,hsl(${hue(p.name)} 70% 45%),hsl(${(hue(p.name)+50)%360} 75% 35%))`;
   return el('div',{class:'av '+(size||''),style:`background-image:${bg}`},p.icon?'':(p.name||'?').trim().charAt(0).toUpperCase())}
 const LN={vanilla:'Vanilla',fabric:'Fabric',quilt:'Quilt',forge:'Forge',neoforge:'NeoForge'};
+/* glass look: on unless the player picked Solid or Reduced effects */
+const syncGlass=()=>document.documentElement.classList.toggle('glass',(S.settings.ui_style||'glass')==='glass'&&!S.settings.lite);
+let ZOOM=1;
+const calm=()=>document.documentElement.classList.contains('lite')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* the highlight of a nav or switch slides from the old choice to the new one, even when the page is rebuilt in between */
+addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.seg button,.vtabs button,.snav button,#rail .rb');if(!b||calm())return;
+  const c=b.parentElement,o=c.querySelector('button.on');if(!o||o===b)return;const a=o.getBoundingClientRect(),c0=c.getBoundingClientRect(),q=c.id?'#'+c.id:'.'+c.classList[0];
+  requestAnimationFrame(()=>{let n=null,best=60;for(const x of document.querySelectorAll(q)){const y=x.getBoundingClientRect(),d=Math.abs(y.left-c0.left)+Math.abs(y.top-c0.top);if(d<best){best=d;n=x.querySelector('button.on')}}
+    if(!n)return;const z=n.getBoundingClientRect();if(!z.width||Math.abs(z.left-a.left)+Math.abs(z.top-a.top)<2)return;
+    n.animate([{transform:`translate(${(a.left-z.left)/ZOOM}px,${(a.top-z.top)/ZOOM}px) scale(${a.width/z.width},${a.height/z.height})`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,1.25,.4,1)',pseudoElement:'::before'})})},true);
 let cfgDirty=false;
 const leaveOk=async()=>!cfgDirty||(await ask('Discard your changes?','You have unsaved edits in a config file.','Discard','dd'))&&!(cfgDirty=false);
 let sheetBack=null;
@@ -501,7 +531,7 @@ const go=async(page,x)=>{if(page==='downloads'){openDl(true);return}if(!(await l
   if(SHEETS.has(page)&&!SHEETS.has(route.page))sheetBack=route;route={page,...x};if(dlOpen)openDl(false);render()};
 const SHEETS=new Set(['settings','account']);
 const closeSheet=()=>{const b=sheetBack&&sheetBack.page!=='downloads'?sheetBack:{page:'home'};sheetBack=null;go(b.page,b)};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&SHEETS.has(route.page)&&!document.querySelector('.mask,.ck,.ctx')&&!dlOpen)closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&SHEETS.has(route.page)&&!document.querySelector('.mask,.ck,.ctx,.lb')&&!dlOpen)closeSheet()});
 let rpcOn=0,rpcName='';
 function rpcAct(){const r=S.settings.rpc;if(!r||!r.on)return;fetch('/api/presence/ui',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page:route.page,slug:route.slug||'',name:rpcName})}).catch(()=>{})}
 function rpcSync(){const r=S.settings.rpc,on=!!(r&&r.on);if(on&&!rpcOn)rpcAct();rpcOn=on?1:0;const e=$('rpcst');if(e){const p=S.presence||{state:'off'};e.textContent=({off:'Off',no_id:'Needs a Discord Application ID (enter it below)',waiting:'Waiting for the Discord app – open Discord on this PC',connected:'Connected to Discord',error:'Discord problem: '+(p.detail||'unknown')})[p.state]||'';e.style.color=p.state==='connected'?'var(--gr)':p.state==='error'?'var(--bad)':''}}
@@ -529,9 +559,9 @@ let railSig='';
 function dlRing(){const js=activeJobs().filter(j=>j.progress!=null);if(!js.length)return null;const f=js.reduce((n,j)=>n+Math.max(0,Math.min(1,j.progress)),0)/js.length,c=2*Math.PI*15;
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','ring');s.setAttribute('viewBox','0 0 34 34');
   s.innerHTML=`<circle cx="17" cy="17" r="15" stroke="var(--s3)"/><circle cx="17" cy="17" r="15" stroke="var(--ac)" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-f)}"/>`;return s}
-function renderRail(force){const a=acct(),live=S.packs.some(p=>p.running),nj=activeJobs().length,au=audioCfg();
+function renderRail(force){const a=acct(),live=S.packs.some(p=>p.running),nj=activeJobs().length;
   const prog=activeJobs().filter(j=>j.progress!=null).map(j=>Math.round(j.progress*40));
-  const sg=JSON.stringify([route.page,route.kind,live,nj,prog,dlOpen,a&&[a.name,a.skin],S.settings.launch_mode,S.settings.offline_name,au.music,!!S.settings.rail_collapsed]);
+  const sg=JSON.stringify([route.page,route.kind,live,nj,prog,dlOpen,a&&[a.name,a.skin],S.settings.launch_mode,S.settings.offline_name,!!S.settings.rail_collapsed]);
   if(!force&&sg===railSig)return;railSig=sg;
   document.documentElement.classList.toggle('rc',!!S.settings.rail_collapsed);
   const sub=a?'Microsoft account':S.settings.launch_mode==='offline'&&S.settings.offline_name?'Offline · '+S.settings.offline_name:'Not signed in';
@@ -541,7 +571,6 @@ function renderRail(force){const a=acct(),live=S.packs.some(p=>p.running),nj=act
     el('div',{class:'tsp'}),
     el('button',{class:'tsearch',onclick:openPalette,title:'Search (Ctrl+K)'},icon('search'),el('span',{},'Search…'),el('kbd',{},'Ctrl K')),
     el('button',{class:'ti'+(dlOpen?' on':''),title:nj?nj+' running – downloads':'Downloads',onclick:e=>{e.stopPropagation();openDl()}},dlRing(),icon('dl'),nj?el('span',{class:'cnt'},nj):null),
-    el('button',{class:'ti'+(au.music?' lit':''),title:au.music?'Music on – click to turn off':'Music off – click to turn on',onclick:()=>{const x=audioCfg();x.music=!x.music;S.settings.audio=x;post('/api/settings',{audio:x},1);auSync();renderRail(1)}},icon(au.music?'vol':'mute')),
     el('button',{class:'ti'+(route.page==='settings'?' on':''),onclick:()=>go('settings'),title:'Settings'},icon('settings')),
     el('button',{class:'acc',onclick:()=>go('account'),title:'Account & skins'},a&&a.skin?headCanvas(texUrl(a.skin)):el('div',{class:'head',style:'display:grid;place-items:center'},icon('user')),el('span',{class:'nm'},a?a.name:'Account',el('span',{class:'mut'},sub))))}
 
@@ -588,7 +617,11 @@ function sanitize(html){const doc=new DOMParser().parseFromString(html,'text/htm
   walk(doc.body);return doc.body}
 function renderBody(d){const html=d.body_type==='md'?mdToHtml(d.body||''):(d.body||'');const root=el('div',{class:'prose'});const b=sanitize(html);root.append(...b.childNodes);
   root.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.dataset.u){e.preventDefault();openUrl(a.dataset.u)}});return root}
-function lightbox(url){const m=el('div',{class:'lb',onclick:()=>m.remove()},el('img',{src:url,referrerpolicy:'no-referrer'}));document.body.append(m)}
+/* pics: one address, or a list to page through with the arrow keys */
+function lightbox(pics,at=0){pics=[].concat(pics);const im=el('img',{referrerpolicy:'no-referrer'}),nv=el('div',{class:'nv'}),m=el('div',{class:'lb',onclick:()=>close()},im,nv);
+  const show=i=>{at=(i+pics.length)%pics.length;im.src=pics[at];nv.textContent=pics.length>1?`${at+1} / ${pics.length} · ← →`:''};
+  const key=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowRight')show(at+1);else if(e.key==='ArrowLeft')show(at-1);else return;e.preventDefault();e.stopPropagation()};
+  const close=()=>{m.remove();removeEventListener('keydown',key,true)};addEventListener('keydown',key,true);show(at);document.body.append(m)}
 async function appUpdate(manual){let r;try{r=await gj('/api/update/check'+(manual?'?force=1':''))}catch(e){return}
   if(r.error){if(manual)toast('Couldn’t check for updates: '+r.error,1);return}
   if(!r.enabled){if(manual)toast('Updates aren’t set up for this copy of Hearth yet.');return}
@@ -599,7 +632,7 @@ async function appUpdate(manual){let r;try{r=await gj('/api/update/check'+(manua
 /* ---------------- render ---------------- */
 let pageCleanup=[];
 function render(still){stopDash();pageCleanup.forEach(f=>f());pageCleanup=[];closeMenus();
-  const sh=SHEETS.has(route.page);document.documentElement.classList.toggle('sheet',sh);
+  $('bgl').dataset.at=route.page;const sh=SHEETS.has(route.page);document.documentElement.classList.toggle('sheet',sh);
   $('view').replaceChildren(el('div',{class:'wrap '+(still===true?'still':'enter'),id:'wrap'}));
   if(sh)$('wrap').append(el('div',{class:'shead'},icon(route.page==='settings'?'settings':'user'),el('h1',{},route.page==='settings'?'Settings':'Account & skins'),el('span',{class:'mut'},'Esc to close'),btn('',closeSheet,'ic x','x','Close')));
   ({home:pHome,library:pLibrary,discover:pDiscover,servers:pServers,account:pAccount,settings:pSettings,instance:pInstance,downloads:pDownloads,detail:pDetail}[route.page]||pHome)();
@@ -629,14 +662,15 @@ async function preflight(p,vanilla){if(vanilla||p.loader==='vanilla'||!S.setting
       el('label',{class:'chk'},(()=>{const x=el('input',{type:'checkbox',onchange:()=>post('/api/pack/settings',{slug:p.slug,health_check:!x.checked},1)});return x})(),el('span',{class:'mut'},'Don’t check this instance before playing'))),
       ()=>{go_=true},'Play anyway','g','Cancel');
     c.onclose=()=>res(go_&&!fixing)})}
-async function play(p,vanilla,mode){
+const worldPlay=p=>modeOf(p)!=='official'&&(!/^1\.\d/.test(p.mc)||+p.mc.split('.')[1]>=20);/* Minecraft 1.20 and newer can open a world directly */
+async function play(p,vanilla,mode,world){
   if(!mode&&!S.settings.launch_chosen&&!p.launch_mode){chooser(p,vanilla);return}
   mode=mode||modeOf(p);
   if(!(await preflight(p,vanilla)))return;
-  if(mode==='offline'){if(!S.settings.offline_name){chooser(p,vanilla,'offline');return}post('/api/game/launch',{slug:p.slug,vanilla,offline:true});return}
+  if(mode==='offline'){if(!S.settings.offline_name){chooser(p,vanilla,'offline');return}post('/api/game/launch',{slug:p.slug,vanilla,offline:true,world});return}
   if(mode==='official'){post('/api/game/official',{slug:p.slug,vanilla});toast('Opening the Minecraft Launcher…');return}
   if(!acct()){toast('Sign in with Hearth first, or pick another way to play.',1);go('account');return}
-  post('/api/game/launch',{slug:p.slug,vanilla})}
+  post('/api/game/launch',{slug:p.slug,vanilla,world})}
 function chooser(p,vanilla,pre){
   let mode=pre||S.settings.launch_mode||'official';
   const name=el('input',{placeholder:'Username (3–16 letters, numbers, _)',value:S.settings.offline_name||'',style:'width:100%;margin-top:10px'}),remember=el('input',{type:'checkbox'});remember.checked=true;
@@ -651,16 +685,23 @@ function chooser(p,vanilla,pre){
     const r=await post('/api/settings',body);if(r.error)return false;
     S.settings.launch_mode=mode;S.settings.offline_name=name.value.trim();if(remember.checked)S.settings.launch_chosen=true;
     if(p)setTimeout(()=>play(p,vanilla,mode),0)},p?'Play':'Save','g')}
-async function importMenu(){const body=el('div',{},el('p',{class:'mut'},'Pick a modpack file you downloaded, or copy an instance you already have in the CurseForge app or Prism / MultiMC – no key needed.'),el('div',{class:'acts',style:'margin:0 0 14px'},btn('Choose a file (.zip / .mrpack)',()=>{importPicker();document.querySelector('.mask')?.remove()},'p','upload')),el('div',{class:'sub'},'Found on this PC'),el('div',{id:'lnch'},el('div',{class:'loading'},el('span',{class:'spin'}),'Looking…')));
+async function importMenu(){const iw=el('input',{type:'checkbox'});iw.checked=true;const body=el('div',{},el('p',{class:'mut'},'Pick a modpack file you downloaded, or copy an instance you already have in the CurseForge app or Prism / MultiMC – no key needed.'),el('div',{class:'acts',style:'margin:0 0 14px'},btn('Choose a file (.zip / .mrpack)',()=>{importPicker();document.querySelector('.mask')?.remove()},'p','upload')),el('div',{class:'sub'},'Found on this PC'),el('label',{class:'chk',style:'margin:0 0 8px'},iw,'Copy worlds too'),el('div',{id:'lnch'},el('div',{class:'loading'},el('span',{class:'spin'}),'Looking…')));
   modal('Import a modpack',body,null,'','','Close');const list=await gj('/api/launchers').catch(()=>[]),b=$('lnch');if(!b)return;
-  b.replaceChildren(...(Array.isArray(list)&&list.length?list.map(x=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm'},x.name),el('div',{class:'mut'},`${x.kind} · Minecraft ${x.mc||'?'} · ${LN[x.loader]||x.loader} · ${x.mods} mods`)),btn('Import',()=>{post('/api/launchers/import',{path:x.path});toast('Importing '+x.name+'…');document.querySelector('.mask')?.remove()},'p sm','dl'))):[el('p',{class:'mut'},'Nothing found. If you use the CurseForge app, its instances show up here automatically.')]))}
+  b.replaceChildren(...(Array.isArray(list)&&list.length?list.map(x=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm'},x.name),el('div',{class:'mut'},`${x.kind} · Minecraft ${x.mc||'?'} · ${LN[x.loader]||x.loader} · ${x.mods} mods`)),btn('Import',()=>{post('/api/launchers/import',{path:x.path,worlds:iw.checked});toast('Importing '+x.name+'…');document.querySelector('.mask')?.remove()},'p sm','dl'))):[el('p',{class:'mut'},'Nothing found. If you use the CurseForge app, its instances show up here automatically.')]))}
 function importPicker(){const f=el('input',{type:'file',accept:'.zip,.mrpack',style:'display:none',onchange:()=>{if(f.files[0])importFile(f.files[0])}});document.body.append(f);f.click();setTimeout(()=>f.remove(),60000)}
 async function importFile(file){toast('Importing '+file.name+'…');const r=await fetch('/api/import',{method:'POST',headers:{'X-Hearth':'1','X-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file}).then(r=>r.json()).catch(e=>({error:String(e)}));if(r.error)toast(r.error,1);poll()}
+
+/* drop a modpack or mods anywhere. Without this the window would open the dropped file instead of Hearth. */
+{let depth=0;const files=e=>[...(e.dataTransfer?.types||[])].includes('Files'),off=()=>{depth=0;$('dropz')?.remove()},inst=()=>route.page==='instance'?pk(route.slug):null;
+addEventListener('dragenter',e=>{if(!files(e))return;e.preventDefault();depth++;if($('dropz'))return;const p=inst();document.body.append(el('div',{id:'dropz'},el('div',{},icon('upload'),el('b',{},'Drop to add'),el('div',{class:'mut'},p&&p.loader!=='vanilla'?`Mods (.jar) go into ${p.name}. Modpacks (.mrpack, .zip) become a new instance.`:'Modpacks (.mrpack, .zip) become a new instance.'))))});
+addEventListener('dragover',e=>{if(files(e))e.preventDefault()});addEventListener('dragleave',e=>{if(files(e)&&--depth<=0)off()});
+addEventListener('drop',e=>{off();if(!files(e)||e.defaultPrevented)return;e.preventDefault();const fs=[...e.dataTransfer.files],ext=x=>fs.filter(f=>x.test(f.name)),jars=ext(/\.jar$/i),packs=ext(/\.(mrpack|zip)$/i),p=inst();
+  packs.forEach(importFile);if(jars.length)p&&p.loader!=='vanilla'?addJars(p,jars):toast('Open a modded instance first, then drop the mods there.',1);if(!jars.length&&!packs.length)toast('Hearth can add .jar mods and .mrpack or .zip modpacks.',1)})}
 
 /* ---------------- context menu ---------------- */
 function ctxMenu(x,y,items){closeMenus();
   const m=el('div',{class:'menu ctx'},items.map(it=>it==='-'?el('hr'):el('button',{class:it.danger?'dng':'',onclick:e=>{e.stopPropagation();m.remove();it.run()}},it.label,it.sub?el('small',{},it.sub):null)));
-  document.body.append(m);const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';
+  document.body.append(m);const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))/ZOOM+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))/ZOOM+'px';
   const off=e=>{if(!m.contains(e.target)){m.remove();removeEventListener('pointerdown',off,true)}};setTimeout(()=>addEventListener('pointerdown',off,true),0);
   addEventListener('keydown',function k(e){if(!m.isConnected){removeEventListener('keydown',k);return}if(e.key==='Escape'){m.remove();e.preventDefault();removeEventListener('keydown',k)}})}
 function instItems(p){return[
@@ -706,7 +747,7 @@ function serverDash(p){stopDash();
     root=el('div',{class:'sec',id:'sdash'},el('div',{class:'row2',style:'margin-bottom:14px'},el('h2',{style:'margin:0'},'Live'),el('div',{style:'display:flex;gap:12px;align-items:center'},st,up)),
       el('div',{class:'tiles'},T.ram.el,T.cpu.el,T.ping.el,T.pl.el),
       el('div',{class:'charts'},el('div',{class:'chart'},el('div',{class:'row2'},el('b',{},'Memory'),l1),c1),el('div',{class:'chart'},el('div',{class:'row2'},el('b',{},'Latency'),l2),c2)),names);
-  const idle=()=>{st.replaceChildren(el('span',{class:'dotl'}),'Stopped');up.textContent='';T.ram.set('–','of '+gb(p.ram_mb)+' allocated',0);T.cpu.set('–','');T.ping.set('–','');T.pl.set('–','');c1.innerHTML=spark([]);c2.innerHTML=spark([]);l1.textContent=l2.textContent='';
+  const idle=()=>{st.replaceChildren(el('span',{class:'dotl'}),'Stopped');up.textContent='';T.ram.set('–','of '+gb(p.ram_mb)+' allocated',0);T.cpu.set('–','');T.ping.set('–','');T.pl.set('–','');c1.innerHTML=spark([]);c2.innerHTML=spark([]);l1.textContent=l2.textContent='';delete names.dataset.n;
     names.replaceChildren(el('p',{class:'mut',style:'margin:0'},'Start the server to see live memory, CPU, latency and players.'))};
   async function upd(){if(!$('sdash')){stopDash();return}let r;try{r=await gj('/api/server/stats?slug='+p.slug)}catch(e){return}
     if(!$('sdash'))return;if(!r.running){idle();return}
@@ -718,7 +759,10 @@ function serverDash(p){stopDash();
     T.pl.set(r.players!=null?r.players+' / '+r.max_players:'–',r.names.length?r.names.join(', '):(r.players===0?'nobody online':''),r.max_players?r.players/r.max_players:0);
     const h=r.hist||[];c1.innerHTML=spark(h.map(x=>x.mem),p.ram_mb);c2.innerHTML=spark(h.map(x=>x.ping),null);
     l1.textContent=h.length>1?'last '+upt(h[h.length-1].t-h[0].t):'';const pg=h.map(x=>x.ping).filter(x=>x!=null);l2.textContent=pg.length?'peak '+Math.round(Math.max(...pg))+' ms':'';
-    names.replaceChildren(r.motd?el('div',{class:'mut'},'“'+r.motd+'”'+(r.version?' · '+r.version:'')):null)}
+    const ns=r.names.join(',')+'|'+r.motd;if(ns===names.dataset.n)return;names.dataset.n=ns;
+    names.replaceChildren(r.motd?el('div',{class:'mut'},'“'+r.motd+'”'+(r.version?' · '+r.version:'')):null,...r.names.filter(n=>/^\w{1,16}$/.test(n)).map(n=>el('div',{class:'plr'},el('b',{class:'grow'},n),btn('Manage',e=>{const b=e.currentTarget.getBoundingClientRect(),c=x=>post('/api/server/cmd',{slug:p.slug,text:x}).then(j=>j.ok&&toast('Sent: /'+x));
+      ctxMenu(b.left,b.bottom+4,[{label:'Make operator',sub:'Can use every command',run:()=>c('op '+n)},{label:'Remove operator',run:()=>c('deop '+n)},{label:'Creative mode',run:()=>c('gamemode creative '+n)},{label:'Survival mode',run:()=>c('gamemode survival '+n)},'-',{label:'Kick',danger:true,run:()=>c('kick '+n)},
+        {label:'Ban…',danger:true,run:async()=>{if(await ask('Ban '+n+'?','They can’t join again until you type “pardon '+n+'” in the console.','Ban'))c('ban '+n)}}])},'sm','dots'))))}
   idle();upd();dashT=setInterval(upd,2000);return root}
 /* compact live line under each running server (Servers + Home pages) */
 function miniDash(list,page){stopDash();const run=async()=>{if(route.page!==page){stopDash();return}
@@ -749,10 +793,17 @@ function openPalette(){if(document.querySelector('.ck'))return;
   inp.oninput=()=>{sel=0;draw()};m.onclick=e=>{if(e.target===m)close()};m.append(el('div',{class:'ck'},inp,list,el('div',{class:'hint'},'↑ ↓ to move · Enter to open · Esc to close')));document.body.append(m);addEventListener('keydown',key,true);draw();inp.focus()}
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette()}});
 
+/* an Install button that shows Installing… / Installed by itself; every poll calls sync() */
+function instBtn(key,have,run,cls='sm pq',label='Install'){const h=el('span',{class:'ibh',onclick:e=>e.stopPropagation()});let was='',sent=0;
+  h.sync=()=>{const st=S.jobs.some(j=>j.key===key&&!j.done)||Date.now()<sent?'busy':have()?'have':'no';if(st===was)return;was=st;const big=/big/.test(cls)?'btn big':'btn sm';
+    h.replaceChildren(st==='busy'?el('button',{class:big,disabled:true},el('span',{class:'spin'}),'Installing…'):st==='have'?el('button',{class:big,disabled:true},icon('check'),'Installed'):btn(label,async()=>{sent=Date.now()+2500;h.sync();const r=await run();if(r&&r.error)sent=0;h.sync()},cls,'dl'))};h.sync();return h}
+const syncInst=()=>document.querySelectorAll('.ibh').forEach(h=>h.sync());
+const hasPack=(src,id,name)=>S.packs.some(p=>p.project_id?p.src===src&&String(p.project_id)===String(id):p.name===name);
+
 /* ---------------- instance cards ---------------- */
 const isBusy=p=>p.playing||p.playing_vanilla;
 const gameJob=p=>S.jobs.find(j=>!j.done&&j.key&&(j.key==='game:'+p.slug||j.key.startsWith('game:'+p.slug+':')||j.key==='official:'+p.slug));
-const playBtn=(p,cls)=>isBusy(p)?btn('Stop',e=>{e.stopPropagation();post('/api/game/stop',{slug:p.slug,vanilla:p.playing_vanilla&&!p.playing})},(cls||'sm')+' d','stop'):btn('Play',e=>{e.stopPropagation();play(p,false)},(cls||'sm')+' g','play');
+const playBtn=(p,cls)=>isBusy(p)?btn('Stop',e=>{e.stopPropagation();post('/api/game/stop',{slug:p.slug,vanilla:p.playing_vanilla&&!p.playing})},(cls||'sm')+' d','stop'):gameJob(p)?el('button',{class:'btn '+(cls||'sm'),disabled:true},el('span',{class:'spin'}),'Starting…'):btn('Play',e=>{e.stopPropagation();play(p,false)},(cls||'sm')+' g','play');
 const starBtn=p=>el('button',{class:'star'+(p.fav?' on':''),title:p.fav?'Remove from favorites':'Add to favorites',onclick:e=>{e.stopPropagation();post('/api/pack/settings',{slug:p.slug,fav:!p.fav},1)}},icon('star'));
 const avW=(p,size)=>el('div',{class:'avw'},avatar(p,size),p.updates_n?el('span',{class:'badge',title:p.updates_n+' mod updates'},p.updates_n):null);
 function instCard(p,i){return el('div',{class:'card hv inst',tabindex:0,style:`--cc:${hueOf(p)};--i:${i||0}`,oncontextmenu:e=>{e.preventDefault();ctxMenu(e.clientX,e.clientY,instItems(p))},onclick:()=>go('instance',{slug:p.slug,tab:'overview'}),onkeydown:e=>{if(e.key==='Enter')go('instance',{slug:p.slug,tab:'overview'})}},
@@ -778,7 +829,7 @@ function pHome(){const w=$('wrap'),a=acct(),nm=a?a.name:(S.settings.launch_mode=
   if(!cur){w.append(el('div',{class:'stage',style:'--cc:var(--ac)'},el('div',{class:'shade'}),el('div',{class:'in'},el('div',{class:'kick'},'Welcome to Hearth'),el('div',{class:'nm'},'Your Minecraft, your way'),
       el('div',{class:'ln'},'Install a ready-made modpack in one click, or build an instance of your own. Any pack can also run as a server on this PC.'),
       el('div',{class:'acts'},btn('Browse modpacks',()=>go('discover'),'big p','discover'),btn('New instance',newInstance,'big','plus'),btn('Import',importMenu,'big','upload')))),
-      el('div',{class:'hcols'},el('div'),trendWidget()));return}
+      el('div',{class:'hcols one'},trendWidget()));return}
   const busy=gameJob(cur);
   w.append(el('div',{class:'stage',style:'--cc:'+hueOf(cur)},artOf(cur),el('div',{class:'shade'}),
     el('div',{class:'in'},el('div',{class:'kick'},isBusy(cur)?'Playing now':cur.last_played?'Continue playing':'Ready to play'),
@@ -811,10 +862,10 @@ function pHome(){const w=$('wrap'),a=acct(),nm=a?a.name:(S.settings.launch_mode=
   pHome.live=()=>{const c=pk(cur.slug),e=$('hbusy'),j=c&&gameJob(c),t=j?j.msg:c?'Plays with: '+playMode(c):'';if(e&&e.textContent!==t)e.textContent=t};
   if(on.length)miniDash(S.packs,'home')}
 function trendWidget(){const box=el('div',{id:'trend'},loadingEl('Loading popular modpacks…'));
-  const draw=()=>{const b=$('trend');if(!b)return;if(!trend||!trend.length){b.replaceChildren(el('p',{class:'mut'},'Couldn’t load popular modpacks – check your internet.'));return}const have=new Set(S.packs.map(p=>p.name));
+  const draw=()=>{const b=$('trend');if(!b)return;if(!trend||!trend.length){b.replaceChildren(el('p',{class:'mut'},'Couldn’t load popular modpacks – check your internet.'),btn('Try again',()=>box.replaceWith(trendWidget().querySelector('#trend')),'sm','refresh'));return}
     b.replaceChildren(...trend.slice(0,6).map(p=>el('div',{class:'mini',onclick:()=>openDetail('modrinth',p.id,'pack')},avatar({name:p.name,icon:p.icon},'sm'),
-      el('div',{class:'grow'},el('div',{class:'nm ell'},p.name),el('div',{class:'mut ell'},num(p.downloads)+' downloads'+(have.has(p.name)?' · installed':''))))))};
-  if(trend)setTimeout(draw,0);else if(!trendBusy){trendBusy=true;gj('/api/search?src=modrinth&sort=popular').then(r=>{trend=r.hits||[];r.hits&&r.hits.forEach(x=>x.src='modrinth')}).catch(()=>{trend=[]}).finally(()=>{trendBusy=false;draw()})}
+      el('div',{class:'grow'},el('div',{class:'nm ell'},p.name),el('div',{class:'mut ell'},num(p.downloads)+' downloads'+(hasPack('modrinth',p.id,p.name)?' · installed':''))))))};
+  if(trend)setTimeout(draw,0);else if(!trendBusy){trendBusy=true;gj('/api/search?src=modrinth&sort=popular').then(r=>{trend=r.hits||null;r.hits&&r.hits.forEach(x=>x.src='modrinth')}).catch(()=>{trend=null}).finally(()=>{trendBusy=false;draw()})}
   return el('div',{class:'wdg'},el('div',{class:'row2'},el('h2',{},icon('discover'),'Popular modpacks'),btn('Discover',()=>go('discover'),'sm gh')),box)}
 
 
@@ -869,10 +920,12 @@ function groupList(){$('groups').replaceChildren(...[...new Set(S.packs.map(p=>p
 
 /* ---------------- Discover ---------------- */
 const PACK_CATS=[['','All categories'],['adventure','Adventure'],['challenging','Challenging'],['combat','Combat'],['kitchen-sink','Kitchen sink'],['lightweight','Lightweight'],['magic','Magic'],['multiplayer','Multiplayer'],['optimization','Optimization'],['quests','Quests'],['technology','Technology']];
-let dsrc='modrinth',dq='',dres=null,dtotal=0,dsort='popular',dmc='',dcat='',dload='',dbusy=false,dio=null;
+let dsrc='modrinth',dq='',dres=null,dtotal=0,dsort='popular',dmc='',dcat='',dload='',dtok=0,dio=null;
+/* loading more failed: keep what is on screen and offer to try again */
+const moreFailed=(box,msg,again)=>box&&box.replaceChildren(el('div',{class:'more'},msg,btn('Try again',again,'sm','refresh')));
 function watchMore(id,fn){dio&&dio.disconnect();const s=$(id);if(!s||!('IntersectionObserver' in window))return;dio=new IntersectionObserver(es=>{if(es[0].isIntersecting)fn()},{rootMargin:'500px'});dio.observe(s)}
 const selectOf=(opts,val,on,title)=>{const s=el('select',{title:title||null,onchange:()=>on(s.value)},opts.map(([v,l])=>el('option',{value:v},l)));s.value=val;return s};
-let mcvCache=null;const mcVersions=()=>mcvCache||(mcvCache=gj('/api/mcversions').then(v=>Array.isArray(v)?v:[]).catch(()=>{mcvCache=null;return[]}));
+let mcvCache=null;const mcVersions=()=>mcvCache||(mcvCache=gj('/api/mcversions').then(v=>{if(Array.isArray(v)&&v.length)return v;throw 0}).catch(()=>{mcvCache=null;return[]}));
 function pDiscover(){const w=$('wrap');
   const src=el('div',{class:'seg'},[['modrinth','Modrinth'],['curseforge','CurseForge']].map(([k,l])=>el('button',{class:dsrc===k?'on':'',onclick:()=>{dsrc=k;dres=null;render()}},l)));
   const q=el('input',{type:'search',placeholder:'Search modpacks',value:dq,class:'grow',style:'min-width:220px',onkeydown:e=>{if(e.key==='Enter')run(0)}});
@@ -881,11 +934,12 @@ function pDiscover(){const w=$('wrap');
   mcVersions().then(vs=>{verSel.append(...vs.slice(0,45).map(v=>el('option',{value:v.id},v.id)));verSel.value=dmc});
   const catSel=dsrc==='modrinth'?selectOf(PACK_CATS,dcat,v=>{dcat=v;run(0)},'Category'):null;
   const ldSel=selectOf([['','Any loader'],['fabric','Fabric'],['quilt','Quilt'],['forge','Forge'],['neoforge','NeoForge']],dload,v=>{dload=v;run(0)},'Mod loader');
-  async function run(off){if(dbusy)return;dbusy=true;dq=q.value;const b=$('res');if(!off&&b)b.replaceChildren(el('div',{class:'grid'},[...Array(6)].map(()=>el('div',{class:'skel',style:'height:220px'}))));
-    let r;try{r=await gj(`/api/search?src=${dsrc}&q=${encodeURIComponent(dq)}&offset=${off||0}&sort=${dsort}&mc=${encodeURIComponent(dmc)}&cat=${encodeURIComponent(dcat)}&loader=${dload}`)}catch(e){r={error:'Hearth didn’t answer.'}}finally{dbusy=false}
-    const bb=$('res');if(!bb||route.page!=='discover')return;
+  let loading=-1;async function run(off){if(off&&loading===off)return;const tok=++dtok,my=dsrc;loading=off||0;dq=q.value;const b=$('res');if(!off&&b)b.replaceChildren(el('div',{class:'grid'},[...Array(6)].map(()=>el('div',{class:'skel',style:'height:220px'}))));
+    let r;try{r=await gj(`/api/search?src=${dsrc}&q=${encodeURIComponent(dq)}&offset=${off||0}&sort=${dsort}&mc=${encodeURIComponent(dmc)}&cat=${encodeURIComponent(dcat)}&loader=${dload}`)}catch(e){r={error:'Hearth didn’t answer.'}}
+    if(tok!==dtok)return;loading=-1;const bb=$('res');if(!bb||route.page!=='discover')return;
+    if(r.error&&off){moreFailed($('dtail'),r.error,()=>run(off));return}
     if(r.error){if(dsrc==='curseforge'&&(!S.settings.cf_ready||/rejected|needs a free/i.test(r.error))){bb.replaceChildren(cfNoKey(()=>run(0),S.settings.cf_ready?r.error:null));return}bb.replaceChildren(errEl(r.error,()=>run(0)));return}
-    r.hits.forEach(x=>x.src=dsrc);const prev=off?dres.length:0;dres=off?dres.concat(r.hits):r.hits;dtotal=r.hits.length?r.total:dres.length;drawD(prev)}
+    r.hits.forEach(x=>x.src=my);const prev=off?dres.length:0;dres=off?dres.concat(r.hits):r.hits;dtotal=r.hits.length?r.total:dres.length;drawD(prev)}
   pDiscover.run=run;
   q.style.minWidth='0';
   w.append(el('div',{class:'btop'},el('div',{},el('h1',{},'Discover'),el('p',{},'Ready-made modpacks, installed in one click')),el('div',{class:'acts m0'},btn('Import',importMenu,'','upload'))),
@@ -893,16 +947,16 @@ function pDiscover(){const w=$('wrap');
         el('div',{class:'fl'},'Sort'),sortSel,el('div',{class:'fl'},'Minecraft version'),verSel,el('div',{class:'fl'},'Mod loader'),ldSel,catSel?el('div',{class:'fl'},'Category'):null,catSel),
       el('div',{id:'res'})));
   dres?drawD(0):run(0)}
-const dcard=(p,have,i)=>el('div',{class:'card hv dc',style:`--i:${i}`,onclick:()=>openDetail(p.src,p.id,'pack')},
+const dcard=(p,i)=>el('div',{class:'card hv dc',style:`--i:${i}`,onclick:()=>openDetail(p.src,p.id,'pack')},
     el('div',{class:'bn',style:p.banner?`background-image:url("${String(p.banner).replace(/"/g,'%22')}")`:`background:linear-gradient(135deg,${p.color?'#'+(p.color>>>0).toString(16).padStart(6,'0'):'var(--s3)'},var(--s2))`}),
     el('div',{class:'bd'},el('div',{style:'display:flex;gap:12px;align-items:flex-end'},avatar({name:p.name,icon:p.icon}),el('div',{class:'grow',style:'padding-bottom:2px'},el('div',{class:'nm ell'},p.name),p.author?el('div',{class:'mut ell'},'by '+p.author):null)),
       el('div',{class:'mut clamp',style:'min-height:38px'},p.desc),
       p.cats&&p.cats.length?el('div',{},p.cats.slice(0,3).map(c=>chip(c))):null,
       el('div',{class:'ft'},el('span',{title:'Downloads'},icon('dl'),num(p.downloads)),el('span',{title:'Followers'},icon('heart'),num(p.follows)),p.updated?el('span',{title:'Updated '+p.updated},icon('clock'),since(p.updated)):null,el('span',{class:'grow'}),
-        have.has(p.name)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):btn('Install',e=>{e.stopPropagation();post('/api/install',{src:p.src,id:p.id,icon:p.icon})},'sm pq','dl'))));
-function drawD(from){const res=$('res');if(!res||!dres)return;const have=new Set(S.packs.map(p=>p.name));let g=res.querySelector('.grid:not(.skg)');
+        instBtn(p.src+':'+p.id,()=>hasPack(p.src,p.id,p.name),()=>post('/api/install',{src:p.src,id:p.id,icon:p.icon})))));
+function drawD(from){const res=$('res');if(!res||!dres)return;let g=res.querySelector('.grid:not(.skg)');
   if(!g||!from||res.querySelector('.skel')){res.replaceChildren(g=el('div',{class:'grid'}),el('div',{id:'dtail'}));from=0}
-  g.append(...dres.slice(from).map((p,i)=>dcard(p,have,i)));
+  g.append(...dres.slice(from).map((p,i)=>dcard(p,i)));
   $('dtail').replaceChildren(dres.length&&dres.length<dtotal?el('div',{id:'dmore',class:'more',onclick:()=>pDiscover.run(dres.length)},el('span',{class:'spin'}),'Loading more…'):dres.length?el('p',{class:'mut',style:'text-align:center;padding:18px'},`That's all ${dres.length.toLocaleString()} results`):emptyEl('search','Nothing found','Try another search, version or category.'));
   watchMore('dmore',()=>pDiscover.run(dres.length))}
 
@@ -925,10 +979,10 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   if(d.error){$('dhead').replaceChildren(errEl(d.error,()=>render()),(/key|rejected/i.test(d.error)?btn('Open Settings',()=>goSet('accounts')):null));return}
   rpcName=d.name||'';rpcAct();
   const inst=ctx&&ctx.slug?pk(ctx.slug):null,pid=src==='curseforge'||d.src==='curseforge'?'cf:'+d.id:d.id;
-  const installed=()=>kind==='mod'?(pk(ctx&&ctx.slug)?.added_ids||[]).includes(pid):S.packs.some(p=>p.name===d.name);
+  const installed=()=>kind==='mod'?(pk(ctx&&ctx.slug)?.added_ids||[]).includes(pid):hasPack(d.src,d.id,d.name);
   const act=el('div',{style:'text-align:right'});
-  const install=(version)=>{if(kind==='mod'){post('/api/mod/install',{slug:ctx.slug,id:pid,version,title:d.name,icon:d.icon})}else post('/api/install',{src:d.src,id:d.id,icon:d.icon,version})};
-  const drAct=()=>act.replaceChildren(kind==='mod'&&!inst?null:installed()?el('button',{class:'btn big',disabled:true},icon('check'),'Installed'):btn(kind==='mod'&&inst?'Add to '+inst.name:'Install',()=>install(),'big p','dl'),
+  const install=(version)=>{if(kind==='mod')return post('/api/mod/install',{slug:ctx.slug,id:pid,version,title:d.name,icon:d.icon});return post('/api/install',{src:d.src,id:d.id,icon:d.icon,version})};
+  const drAct=()=>act.replaceChildren(kind==='mod'&&!inst?null:instBtn(kind==='mod'?`mod:${ctx.slug}:${pid}`:d.src+':'+d.id,installed,()=>install(),'big p',kind==='mod'&&inst?'Add to '+inst.name:'Install'),
     el('div',{class:'mut',style:'margin-top:8px'},kind==='mod'&&inst?`For Minecraft ${inst.mc} · ${LN[inst.loader]}`:'Newest version for its Minecraft'));
   drAct();
   const tabs=[['about','Description'],...(d.gallery.length?[['gallery','Gallery ('+d.gallery.length+')']]:[]),['versions','Versions']];
@@ -943,7 +997,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
       el('div',{class:'mut'},[v.date,v.mc.join(', '),v.loaders.map(l=>LN[l]||l).join(', '),num(v.downloads)+' downloads'].filter(Boolean).join(' · '))),
       kind==='mod'&&!inst?null:btn(fit(v)?'Install':'Install anyway',()=>install(v.id),fit(v)?'sm':'sm d','dl',fit(v)?null:'This version is not made for '+(inst?inst.mc:'this')))):el('p',{class:'mut'},'No versions match. Untick the filters above to see all of them.')))};
   const dr=()=>{tbar.replaceChildren(...tabs.map(([k,l])=>el('button',{class:dtab===k?'on':'',onclick:()=>{dtab=k;dr()}},l)));
-    if(dtab==='versions')drawVers();else content.replaceChildren(dtab==='about'?el('div',{class:'sec'},d.body?renderBody(d):el('p',{class:'mut'},d.summary||'No description.')):el('div',{class:'gal'},d.gallery.map(g=>el('figure',{onclick:()=>lightbox(g.url)},el('img',{src:g.url,loading:'lazy',referrerpolicy:'no-referrer'}),g.title?el('figcaption',{},g.title):null))))};dr();
+    if(dtab==='versions')drawVers();else content.replaceChildren(dtab==='about'?el('div',{class:'sec'},d.body?renderBody(d):el('p',{class:'mut'},d.summary||'No description.')):el('div',{class:'gal'},d.gallery.map((g,i)=>el('figure',{onclick:()=>lightbox(d.gallery.map(x=>x.url),i)},el('img',{src:g.url,loading:'lazy',referrerpolicy:'no-referrer'}),g.title?el('figcaption',{},g.title):null))))};dr();
   const kv=(k,v)=>v&&(!Array.isArray(v)||v.length)?el('div',{},el('div',{class:'k'},k),Array.isArray(v)?el('div',{class:'tags'},v.map(x=>chip(x))):el('div',{},v)):null;
   const side=el('div',{class:'sec kv'},kv('Downloads',d.downloads.toLocaleString()),kv(d.src==='modrinth'?'Followers':'Likes',d.followers?d.followers.toLocaleString():''),kv('Updated',d.updated),kv('Created',d.created),kv('By',d.authors.join(', ')),kv('Loaders',d.loaders.map(l=>LN[l]||l)),kv('Minecraft',d.versions.slice(0,14).concat(d.versions.length>14?['+'+(d.versions.length-14)+' more']:[])),kv('Categories',d.categories),kv('License',d.license),
     d.links.length?el('div',{},el('div',{class:'k'},'Links'),el('div',{style:'display:grid;gap:6px'},d.links.map(([l,u])=>el('a',{href:'#',style:'display:inline-flex;gap:6px;align-items:center',onclick:e=>{e.preventDefault();openUrl(u)}},icon('ext'),l)))):null);
@@ -951,7 +1005,7 @@ async function pDetail(){const w=$('wrap'),{src,id,kind,ctx}=route;dtab='about';
   pDetail.refresh=drAct}
 
 /* ---------------- Downloads ---------------- */
-const jobTitle=k=>{if(k==='update:app')return 'Hearth update';const [t]=(k||'').split(':');const m={modrinth:'Modpack from Modrinth',curseforge:'Modpack from CurseForge',mod:'Mod install',game:'Minecraft game files',official:'Minecraft Launcher',server:'Server setup',update:'Mod updates',backup:'World backup',import:'Import',export:'Export',snapshot:'Instance backup',restore:'Restore backup',world:'World backup',fix:'Install missing mod',hearth:'Hearth update'};return m[t]||t};
+const jobTitle=k=>{if(k==='update:app')return 'Hearth update';const [t]=(k||'').split(':');const m={modrinth:'Modpack from Modrinth',curseforge:'Modpack from CurseForge',mod:'Mod install',game:'Minecraft game files',official:'Minecraft Launcher',server:'Server setup',serverfix:'Server repair',update:'Mod updates',backup:'World backup',import:'Import',export:'Export',snapshot:'Instance backup',restore:'Restore backup',restart:'Server restart',packupdate:'Modpack update',dup:'Duplicate',world:'World backup',fix:'Install missing mod',hearth:'Hearth update'};return m[t]||t};
 const RETRY_OK=new Set(['/api/install','/api/mod/install']);
 const dlRows=new Map();
 function pDownloads(){dlRows.clear();const w=$('wrap');w.append(el('div',{class:'top'},el('div',{},el('h1',{},'Downloads'),el('p',{},'Installs, updates, backups and game files')),
@@ -981,9 +1035,9 @@ function drawDownloads(){const b=$('dls');if(!b)return;
   for(const j of S.jobs)dlRows.get(j.key)?.upd(j)}
 
 /* ---------------- Instance ---------------- */
-const TAB_IC={overview:'home',mods:'box',add:'plus',worlds:'globe',backups:'archive',configs:'file',server:'servers',settings:'settings'};
-const TABS=p=>[['overview','Overview'],...(p.loader!=='vanilla'||p.mods?[['mods','Mods']]:[]),['add','Add content'],['worlds','Worlds'],['backups','Backups'],['configs','Configs'],['server','Server'],['settings','Settings']];
-let ssub='overview',logN=-1,menuOpen=false,heroSig='';
+const TAB_IC={overview:'home',mods:'box',add:'plus',worlds:'globe',shots:'image',backups:'archive',configs:'file',server:'servers',settings:'settings'};
+const TABS=p=>[['overview','Overview'],...(p.loader!=='vanilla'||p.mods?[['mods','Mods']]:[]),['add','Add content'],['worlds','Worlds'],['shots','Screenshots'],['backups','Backups'],['configs','Configs'],['server','Server'],['settings','Settings']];
+let ssub='overview',logN=-1,heroSig='';
 const refreshTab=()=>{if(route.page==='instance')tMods.reload?tMods.reload():tab(true);else if(route.page==='settings')render(true)};
 function pInstance(){const p=pk(route.slug);if(!p){go('library');return}heroSig='';groupList();
   $('wrap').append(el('button',{class:'back',onclick:()=>go('library')},icon('back'),'Library'),el('div',{id:'crash'}),el('div',{id:'fails'}),el('div',{id:'hero'}),
@@ -996,20 +1050,17 @@ function drawTabs(){const p=pk(route.slug),t=$('itabs');if(!p||!t)return;failBox
     id==='mods'&&p.updates_n?el('span',{class:'cnt w',title:'Updates available'},p.updates_n):null,id==='server'&&p.running?el('span',{class:'dotl on'}):null)))}
 function hero(){const p=pk(route.slug),h=$('hero');if(!h||!p)return;
   const busy=gameJob(p);
-  const sg=JSON.stringify([p.name,p.mc,p.loader,p.loader_ver,p.icon,p.color,p.fav,p.mods,p.play_ram_mb,p.playtime_s,p.server_ready,p.running,p.playing,p.playing_vanilla,p.src,busy&&busy.msg,menuOpen,modeOf(p),S.settings.offline_name,p.group]);
+  const sg=JSON.stringify([p.name,p.mc,p.loader,p.loader_ver,p.icon,p.color,p.fav,p.mods,p.play_ram_mb,p.playtime_s,p.server_ready,p.running,p.playing,p.playing_vanilla,p.src,busy&&busy.msg,modeOf(p),S.settings.offline_name,p.group]);
   if(sg===heroSig)return;heroSig=sg;
-  const main=isBusy(p)?btn('Stop',()=>post('/api/game/stop',{slug:p.slug,vanilla:p.playing_vanilla&&!p.playing}),'big d','stop'):btn('Play',()=>play(p,false),'big g','play');
-  const caret=el('button',{class:'btn big g',title:'More ways to play',onclick:e=>{e.stopPropagation();menuOpen=!menuOpen;hero()}},icon('chev'));
-  const menu=menuOpen?el('div',{class:'menu'},
-    el('button',{onclick:()=>{menuOpen=false;play(p,true)}},'Play vanilla',el('small',{},`Minecraft ${p.mc} without mods, separate worlds`)),
-    el('button',{onclick:()=>{menuOpen=false;play(p,false)}},'Play with mods',el('small',{},`${LN[p.loader]||p.loader} ${p.loader_ver||''}`.trim())),
-    el('button',{onclick:()=>{menuOpen=false;chooser(p,false)}},'Play a different way…',el('small',{},'Minecraft Launcher, offline mode or Hearth sign-in'))):null;
+  const main=isBusy(p)?btn('Stop',()=>post('/api/game/stop',{slug:p.slug,vanilla:p.playing_vanilla&&!p.playing}),'big d','stop'):busy?el('button',{class:'btn big',disabled:true},el('span',{class:'spin'}),'Starting…'):btn('Play',()=>play(p,false),'big g','play');
+  const caret=el('button',{class:'btn big g',title:'More ways to play',onclick:e=>{e.stopPropagation();const b=e.currentTarget.getBoundingClientRect();ctxMenu(b.right-250,b.bottom+8,[
+    {label:'Play vanilla',sub:`Minecraft ${p.mc} without mods, separate worlds`,run:()=>play(p,true)},{label:'Play with mods',sub:`${LN[p.loader]||p.loader} ${p.loader_ver||''}`.trim(),run:()=>play(p,false)},
+    {label:'Play a different way…',sub:'Minecraft Launcher, offline mode or Hearth sign-in',run:()=>chooser(p,false)}])}},icon('chev'));
   h.replaceChildren(el('div',{class:'hero',style:'--cc:'+hueOf(p)},artOf(p),avatar(p,'lg'),el('div',{class:'grow'},el('div',{class:'row2',style:'justify-content:flex-start'},el('div',{class:'nm'},p.name),starBtnInline(p)),
     el('div',{class:'mut',style:'margin:4px 0 8px;font-size:13px'},`Minecraft ${p.mc} · ${LN[p.loader]||p.loader} ${p.loader_ver||''}`.trim()),
     el('div',{},p.src==='custom'?chip('Custom','o'):chip(p.src),p.group?chip(p.group,'o'):null,p.loader!=='vanilla'?chip(pl(p.mods,'mod')):null,chip(gb(p.play_ram_mb)+' RAM'),p.playtime_s?chip('Played '+ptime(p.playtime_s),'','clock'):null,p.server_ready?chip(p.running?'Server online':'Server ready','g'):null)),
-    el('div',{style:'text-align:right'},el('div',{class:'split'},main,isBusy(p)?null:caret,menu),el('div',{class:'mut',style:'margin-top:8px;max-width:280px'},busy?busy.msg:'Plays with: '+playMode(p)))))}
+    el('div',{style:'text-align:right'},el('div',{class:'split'},main,isBusy(p)||busy?null:caret),el('div',{class:'mut',style:'margin-top:8px;max-width:280px'},busy?busy.msg:'Plays with: '+playMode(p)))))}
 const starBtnInline=p=>el('button',{class:'btn sm ic gh',title:p.fav?'Remove from favorites':'Add to favorites',style:p.fav?'color:var(--warn)':'',onclick:()=>post('/api/pack/settings',{slug:p.slug,fav:!p.fav},1)},(()=>{const i=icon('star');if(p.fav)i.style.fill='var(--warn)';return i})());
-document.addEventListener('click',()=>{if(menuOpen){menuOpen=false;if(route.page==='instance')hero()}});
 /* crash explanation after Minecraft closed unexpectedly */
 let crashSig='';
 function crashBox(){const p=pk(route.slug),b=$('crash');if(!b||!p)return;const c=p.crash,sg=c?c.ts+'':'';if(sg===crashSig&&b.childElementCount===(c?1:0))return;crashSig=sg;
@@ -1022,7 +1073,7 @@ function crashBox(){const p=pk(route.slug),b=$('crash');if(!b||!p)return;const c
 /* keep=true: redraw the open tab in place, without the page jumping while its data loads */
 function tab(keep){stopDash();const p=pk(route.slug),b=$('tb');if(!b||!p)return;
   clearTimeout(tab.t);b.style.minHeight=keep===true?b.offsetHeight+'px':'';if(keep===true)tab.t=setTimeout(()=>b.style.minHeight='',700);b.replaceChildren();tMods.reload=null;
-  ({overview:tOverview,mods:p=>tMods(p,route.side||'client'),add:tAdd,worlds:tWorlds,backups:tBackups,configs:tConfigs,server:tServer,settings:tSettings}[route.tab]||tOverview)(p)}
+  ({overview:tOverview,mods:p=>tMods(p,route.side||'client'),add:tAdd,worlds:tWorlds,shots:tShots,backups:tBackups,configs:tConfigs,server:tServer,settings:tSettings}[route.tab]||tOverview)(p)}
 /* files the modpack install couldn't get: say which, and offer to fetch them */
 let failSig='';
 function failBox(){const p=pk(route.slug),b=$('fails');if(!b||!p)return;const f=['overview','mods'].includes(route.tab)?p.failed||[]:[],busy=S.jobs.some(j=>!j.done&&j.key==='retry:'+p.slug),sg=JSON.stringify([p.slug,f,busy]);if(sg===failSig&&b.dataset.on)return;failSig=sg;b.dataset.on=1;
@@ -1033,7 +1084,8 @@ function failBox(){const p=pk(route.slug),b=$('fails');if(!b||!p)return;const f=
     el('details',{style:'margin-top:6px'},el('summary',{class:'mut',style:'cursor:pointer'},'Show files'),f.map(x=>el('div',{class:'mut',style:'margin-top:4px;overflow-wrap:anywhere'},x)))),go_))}
 const FOLDERS=[['Game folder','minecraft'],['Mods','minecraft/mods'],['Resource packs','minecraft/resourcepacks'],['Shaders','minecraft/shaderpacks'],['Worlds','minecraft/saves'],['Screenshots','minecraft/screenshots'],['Logs','minecraft/logs']];
 function tOverview(p){const hbox=el('div',{id:'hsum'});logN=-1;
-  $('tb').append(p.loader!=='vanilla'&&p.mods?hbox:null,
+  $('tb').append(p.pack_update&&canUpdatePack(p)?el('div',{class:'banner i'},icon('refresh'),el('div',{class:'grow'},el('div',{class:'nm'},'Modpack update: '+p.pack_update.number),el('div',{class:'mut'},`You have ${p.version}. Your worlds and added mods stay.`)),btn('Update…',()=>packVersion(p),'sm p','dl')):null,
+    p.loader!=='vanilla'&&p.mods?hbox:null,
     p.notes?el('div',{class:'sec'},el('h2',{},'Notes'),el('div',{style:'white-space:pre-wrap'},p.notes)):null,
     el('div',{class:'sec'},el('div',{class:'row2',style:'margin-bottom:10px'},el('div',{},el('h2',{},'Game log'),el('div',{class:'mut'},'Output from Minecraft while it runs (when Hearth starts the game).')),
       el('div',{class:'acts m0'},btn('Copy',()=>{const t=$('glog')?.textContent||'';navigator.clipboard?.writeText(t).then(()=>toast('Log copied'),()=>toast('Couldn’t copy',1))},'sm','copy'),btn('Logs folder',()=>openDir(p.slug,'minecraft/logs'),'sm','folder'))),
@@ -1122,7 +1174,7 @@ const MOD_CATS=[['','All categories'],['adventure','Adventure'],['decoration','D
 let moff=0,msrc='modrinth',mres=[],mtotal=0,mquery='',mtype='mod',msort='',mcat='',menv='',mkey='';
 function addJarsPicker(p){const f=el('input',{type:'file',accept:'.jar',multiple:true,style:'display:none',onchange:()=>addJars(p,[...f.files])});document.body.append(f);f.click();setTimeout(()=>f.remove(),60000)}
 async function addJars(p,files){let ok=0;for(const f of files){const r=await fetch(`/api/mod/upload?slug=${p.slug}`,{method:'POST',headers:{'X-Hearth':'1','X-Filename':encodeURIComponent(f.name),'Content-Type':'application/octet-stream'},body:f}).then(r=>r.json()).catch(e=>({error:String(e)}));if(r.error)toast(r.error,1);else ok++}
-  if(ok){toast(`Added ${ok} mod${ok>1?'s':''}`);await poll();if(route.page==='instance'&&route.tab==='add')tab()}}
+  if(ok){toast(`Added ${ok} mod${ok>1?'s':''}`);await poll();if(route.page==='instance'&&['add','mods'].includes(route.tab))tab(true)}}
 function tAdd(p){
   if(p.loader==='vanilla'&&mtype==='mod')mtype='resourcepack';
   if(mtype!=='mod')msrc='modrinth';
@@ -1138,16 +1190,17 @@ function tAdd(p){
     el('div',{class:'acts',style:'margin:0 0 14px'},btn('Open '+what+' folder',()=>openDir(p.slug,mtype==='shader'?'minecraft/shaderpacks':'minecraft/resourcepacks'),'sm','folder'),mtype==='shader'?el('span',{class:'mut'},'Shaders need Iris (Fabric/Quilt) or Oculus (Forge) – install it as a mod first.'):null);
   $('tb').append(el('div',{class:'bar'},typeSeg,src),el('div',{class:'bar'},q,btn('Search',()=>run(0),'p','search')),el('div',{class:'bar',style:'margin-top:-4px'},sortSel,catSel,envSel),drop,
     el('p',{class:'mut',style:'margin:0 0 12px'},mtype!=='mod'?'Installed into this instance only.':msrc==='curseforge'?'CurseForge mods install together with the mods they require.':'Mods install together with the mods they require.'),el('div',{id:'mr'}));
-  let busy=false;async function run(off){if(busy)return;busy=true;mquery=q.value;moff=off;const b=$('mr');if(!off)b.replaceChildren(el('div',{class:'card ml'},[...Array(5)].map(()=>el('div',{class:'mrow'},el('div',{class:'skel',style:'width:40px;height:40px'}),el('div',{class:'grow'},el('div',{class:'skel',style:'height:14px;width:40%;margin-bottom:6px'}),el('div',{class:'skel',style:'height:12px;width:70%'}))))));
-    let r;try{r=await gj(`/api/modsearch?slug=${p.slug}&src=${msrc}&q=${encodeURIComponent(mquery)}&offset=${off}&sort=${msort}&cat=${encodeURIComponent(mcat)}&env=${menv}&type=${mtype}`)}catch(e){r={error:'Hearth didn’t answer.'}}finally{busy=false}
-    if(!$('mr'))return;
+  const mine=$('mr');let tok=0,loading=-1;async function run(off){if(off&&loading===off)return;const my=++tok;loading=off;mquery=q.value;moff=off;const b=mine;if(!off)b.replaceChildren(el('div',{class:'card ml'},[...Array(5)].map(()=>el('div',{class:'mrow'},el('div',{class:'skel',style:'width:40px;height:40px'}),el('div',{class:'grow'},el('div',{class:'skel',style:'height:14px;width:40%;margin-bottom:6px'}),el('div',{class:'skel',style:'height:12px;width:70%'}))))));
+    let r;try{r=await gj(`/api/modsearch?slug=${p.slug}&src=${msrc}&q=${encodeURIComponent(mquery)}&offset=${off}&sort=${msort}&cat=${encodeURIComponent(mcat)}&env=${menv}&type=${mtype}`)}catch(e){r={error:'Hearth didn’t answer.'}}
+    if(my!==tok||!mine.isConnected)return;loading=-1;
+    if(r.error&&off){moreFailed($('mmore'),r.error,()=>run(off));return}
     if(r.error){if(msrc==='curseforge'&&(!S.settings.cf_ready||/rejected|needs a free/i.test(r.error))){$('mr').replaceChildren(cfNoKey(()=>run(0),S.settings.cf_ready?r.error:null,'mods'));return}$('mr').replaceChildren(errEl(r.error,()=>run(0)));return}
     mres=off?mres.concat(r.hits):r.hits;mtotal=r.hits.length?r.total:mres.length;mkey=[p.slug,msrc,mtype,mquery,msort,mcat,menv].join('|');show()}
   function show(){const b=$('mr');if(!b)return;const cur=pk(route.slug),have=new Set(cur.added_ids||[]);
     b.replaceChildren(mres.length?el('div',{class:'card ml'},mres.map(m=>el('div',{class:'mrow'},avatar({name:m.name,icon:m.icon},'sm'),
       el('div',{class:'grow',style:'cursor:pointer',title:'Details and versions',onclick:()=>openDetail(msrc,m.id,'mod',{slug:p.slug,tab:'add'})},el('div',{class:'nm'},m.name,m.author?el('span',{class:'mut',style:'font-weight:400'},' by '+m.author):null),el('div',{class:'mut clamp'},m.desc),
         el('div',{class:'meta'},el('span',{class:'mut'},num(m.downloads)+' downloads'),m.server==='unsupported'?chip('client only'):m.client==='unsupported'?chip('server only'):null,m.blocked?chip('download on curseforge.com','y'):null,(m.cats||[]).filter(c=>!LN[c]).slice(0,2).map(c=>chip(c)))),
-      have.has(m.id)?el('button',{class:'btn sm',disabled:true},icon('check'),'Installed'):m.blocked?el('button',{class:'btn sm',disabled:true,title:'The author only allows downloads on curseforge.com – download the .jar and add it above'},'Manual'):btn('Install',()=>{post('/api/mod/install',{slug:p.slug,id:m.id,title:m.name,icon:m.icon})},'sm pq','dl')))):emptyEl('search','Nothing found',`No ${what} for Minecraft ${p.mc}`+(mtype==='mod'?` on ${LN[p.loader]}`:'')+' match this search.'),
+      m.blocked&&!have.has(m.id)?el('button',{class:'btn sm',disabled:true,title:'The author only allows downloads on curseforge.com – download the .jar and add it above'},'Manual'):instBtn(`mod:${p.slug}:${m.id}`,()=>(pk(p.slug)?.added_ids||[]).includes(m.id),()=>post('/api/mod/install',{slug:p.slug,id:m.id,title:m.name,icon:m.icon}))))):emptyEl('search','Nothing found',`No ${what} for Minecraft ${p.mc}`+(mtype==='mod'?` on ${LN[p.loader]}`:'')+' match this search.'),
       mres.length&&mres.length<mtotal?el('div',{id:'mmore',class:'more',onclick:()=>run(mres.length)},el('span',{class:'spin'}),'Loading more…'):null);watchMore('mmore',()=>run(mres.length))}
   tAdd.show=show;
   mres.length&&mkey===[p.slug,msrc,mtype,q.value,msort,mcat,menv].join('|')?show():run(0)}
@@ -1159,8 +1212,35 @@ async function tWorlds(p){const b=el('div',{},loadingEl('Reading worlds…'));$(
   if(!ws.length){b.replaceChildren(emptyEl('globe','No worlds yet','Play once and create a world – it shows up here.',playBtn(p,'')));return}
   b.replaceChildren(el('div',{class:'card ml'},ws.map(w=>el('div',{class:'mrow'},el('div',{class:'wimg',style:w.icon?`background-image:url(/api/worldicon?slug=${p.slug}&world=${encodeURIComponent(w.folder)})`:''},w.icon?null:icon('globe')),
     el('div',{class:'grow'},el('div',{class:'nm ell'},w.name),el('div',{class:'meta'},w.mode?chip(w.hardcore?'Hardcore':w.mode,w.hardcore?'r':''):null,w.version?chip(w.version):null,w.cheats?chip('cheats on'):null,el('span',{class:'mut'},'played '+when(w.last)+' · '+fsz(w.size)))),
-    btn('Back up',()=>{post('/api/world/backup',{slug:p.slug,world:w.folder}).then(poll)},'sm','archive'),btn('',()=>openDir(p.slug,'world',{world:w.folder}),'sm ic','folder','Open folder'),
-    btn('',async()=>{if(!(await ask('Delete “'+w.name+'”?','The world goes to Hearth’s trash. You can restore it for 7 days.')))return;const r=await post('/api/world/delete',{slug:p.slug,world:w.folder});if(r.error)return;undoToast('Deleted '+w.name,r.trash);tab()},'sm ic d gh','trash','Delete')))))}
+    worldPlay(p)&&!isBusy(p)?btn('Play',()=>play(p,false,null,w.folder),'sm g','play','Start Minecraft in this world'):null,btn('Back up',()=>{post('/api/world/backup',{slug:p.slug,world:w.folder}).then(poll)},'sm','archive'),btn('',()=>openDir(p.slug,'world',{world:w.folder}),'sm ic','folder','Open folder'),
+    btn('',async()=>{if(!(await ask('Delete “'+w.name+'”?','The world goes to Hearth’s trash. You can restore it for 7 days.')))return;const r=await post('/api/world/delete',{slug:p.slug,world:w.folder});if(r.error)return;undoToast('Deleted '+w.name,r.trash);tab()},'sm ic d gh','trash','Delete')))));
+  const bl=await bkList(p,'world');if(b.isConnected&&!bl.querySelector('p'))b.append(el('div',{class:'sec',style:'margin-top:16px'},el('h2',{},'World backups'),el('p',{class:'mut'},'Restoring adds the world back as a copy.'),bl))}
+
+/* world backups: zips in the instance's backups folder. kind: 'world' (singleplayer) or 'server' */
+async function bkList(p,kind){const box=el('div'),bk=await gj('/api/backups?slug='+p.slug).catch(()=>[]),l=Array.isArray(bk)?bk.filter(b=>b.kind===kind):[];
+  box.append(...(l.length?l.slice(0,20).map(b=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm ell'},b.name.replace(/^auto-/,'').replace(/-\d{8}-\d{6}\.zip$/,'')),el('div',{class:'mut'},day(b.mtime)+' · '+fsz(b.size)+(b.name.startsWith('auto-')?' · automatic':''))),
+      btn('Restore',async()=>{if(kind==='server'&&!(await ask('Restore this world?','The server goes back to '+day(b.mtime)+'. The world it has now goes to Hearth’s trash, so you can undo this for 7 days.','Restore','p')))return;post('/api/backup/restore',{slug:p.slug,name:b.name})},'sm','undo',kind==='server'?'Replace the server world with this backup':'Adds the world back as a copy'),
+      btn('',async()=>{if(!(await ask('Delete this backup?','“'+b.name+'” is deleted for good.')))return;post('/api/backup/delete',{slug:p.slug,name:b.name}).then(()=>tab())},'sm d ic gh','trash','Delete'))):[el('p',{class:'mut'},'No backups yet.')]));return box}
+
+/* ---- Screenshots ---- */
+async function tShots(p){const b=el('div',{},loadingEl());let max=48;
+  $('tb').append(el('div',{class:'bar'},el('div',{class:'grow mut'},'Pictures you took with F2 in this instance.'),btn('Screenshots folder',()=>openDir(p.slug,'minecraft/screenshots'),'','folder')),b);
+  let l;try{l=await gj('/api/screenshots?slug='+p.slug)}catch(e){l={error:'Hearth didn’t answer.'}}if(!b.isConnected)return;
+  if(l.error){b.replaceChildren(errEl(l.error,()=>tab()));return}
+  const url=s=>`/api/screenshot?slug=${p.slug}&name=${encodeURIComponent(s.name)}&t=${s.mtime}`;
+  const draw=()=>b.replaceChildren(l.length?el('div',{class:'shots'},l.slice(0,max).map((s,i)=>el('div',{class:'shot',onclick:()=>lightbox(l.map(url),i)},el('img',{src:url(s),loading:'lazy',decoding:'async',alt:s.name}),el('div',{class:'cap'},el('span',{class:'grow'},day(s.mtime)),
+      btn('',async e=>{e.stopPropagation();const r=await post('/api/screenshot/delete',{slug:p.slug,name:s.name});if(r.error)return;undoToast('Deleted the screenshot',r.trash);l=l.filter(x=>x!==s);draw()},'sm ic gh','trash','Delete (undo possible)'))))):emptyEl('image','No screenshots yet','Press F2 in Minecraft to take one.'),
+    l.length>max?el('div',{class:'acts',style:'justify-content:center'},btn('Show more',()=>{max+=48;draw()})):null);draw()}
+
+/* ---- Modpack version ---- */
+async function packVersion(p){const sel=el('select',{style:'width:100%'},el('option',{},'Loading…')),info=el('p',{class:'mut',style:'margin:10px 0 0'});let vs=[],cur='';
+  sel.onchange=()=>{const v=vs.find(x=>x.id===sel.value);info.textContent=v?`Minecraft ${v.mc.join(', ')} · ${v.date}`+(v.id===cur?' · installed now':'')+(v.mc.length&&!v.mc.includes(p.mc)?'. This is another Minecraft version: it converts your worlds and can’t convert them back, so Hearth backs them up too.':''):''};
+  modal('Modpack version · '+p.name,el('div',{},sel,info,el('p',{class:'mut'},'Your worlds, screenshots, options and the mods you added stay. Mods and configs are backed up first (Backups tab). Changes you made to the modpack’s own config files are replaced.')),
+    ()=>{if(!sel.value||sel.value===cur){toast('Pick another version.',1);return false}post('/api/pack/update',{slug:p.slug,version:sel.value})},'Update modpack');
+  const r=await gj('/api/pack/versions?slug='+p.slug).catch(()=>({error:'Hearth didn’t answer.'}));if(!sel.isConnected)return;
+  if(r.error||!r.ok){sel.replaceChildren(el('option',{value:''},r.error||'No versions found'));return}
+  vs=r.versions;cur=r.current;sel.replaceChildren(...vs.map(v=>el('option',{value:v.id},(p.src==='modrinth'?v.number:v.name)+(v.type==='release'?'':' ('+v.type+')')+(v.id===cur?' – installed':''))));sel.value=r.update?r.update.id:cur;sel.onchange()}
+const canUpdatePack=p=>!!(p.project_id&&p.version_id&&(p.src==='modrinth'||p.src==='curseforge'));
 
 /* ---- Backups (snapshots) ---- */
 async function tBackups(p){const b=el('div',{},loadingEl());
@@ -1206,13 +1286,18 @@ function tServer(p){
 /* why the server stopped, and what to do about it */
 function srvBox(p){const b=$('scrash');if(!b)return;const c=!p.running&&p.server_crash;
   const sub=k=>()=>{ssub=k;tab()},fix=f=>({clientmods:btn('Find and turn off',()=>post('/api/server/fixmods',{slug:p.slug}),'sm p','wrench'),port:btn('Change the port',sub('properties'),'sm'),memory_server:btn('Change memory',sub('resources'),'sm'),health:btn('Check server mods',sub('mods'),'sm','wrench'),java:btn('Java settings',()=>goSet('java'),'sm')})[f]||null;
-  b.replaceChildren(c?el('div',{class:'banner e'},icon('alert'),el('div',{class:'grow'},el('div',{class:'nm'},'The server stopped by itself '+when(c.ts)+(c.code!=null?` (exit code ${c.code})`:'')),
+  const shut=btn('',()=>post('/api/server/crash/clear',{slug:p.slug}),'sm ic gh','x','Dismiss');
+  b.replaceChildren(c&&c.fixing?el('div',{class:'banner w'},el('span',{class:'spin'}),el('div',{class:'grow'},el('div',{class:'nm'},'The server stopped. Hearth is repairing it…'),el('div',{class:'mut'},(c.reasons[0]||{}).title||'Looking for the problem')))
+    :c&&c.fixed&&c.fixed.length?el('div',{class:'banner g'},icon('check'),el('div',{class:'grow'},el('div',{class:'nm'},c.reasons.length?'The server is fixed. You can start it now.':'Hearth removed a possible cause. Try starting the server.'),c.reasons.length?el('div',{class:'mut'},'What went wrong: '+c.reasons.map(r=>r.title).join(', ')+'.'):null,
+      el('ul',{style:'margin:8px 0 0;padding-left:18px'},c.fixed.map(x=>el('li',{},x)))),btn('Start server',()=>srvStart(p),'g','play'),shut)
+    :c?el('div',{class:'banner e'},icon('alert'),el('div',{class:'grow'},el('div',{class:'nm'},'The server stopped by itself '+when(c.ts)+(c.code!=null?` (exit code ${c.code})`:'')),
       c.reasons.length?c.reasons.map(r=>el('div',{style:'margin-top:8px'},el('div',{style:'font-weight:600'},r.title),el('div',{class:'mut'},r.detail),r.fix?el('div',{style:'margin-top:6px'},fix(r.fix)):null)):el('div',{class:'mut',style:'margin-top:4px'},'Hearth couldn’t tell why. The last lines in the Console usually say it.'),
-      el('div',{class:'acts',style:'margin-top:10px'},ssub==='console'?null:btn('Console',sub('console'),'sm gh'),btn('Open logs',()=>openDir(p.slug,'server/logs'),'sm gh','folder'))),btn('',()=>post('/api/server/crash/clear',{slug:p.slug}),'sm ic gh','x','Dismiss')):null,
+      c.tried?el('div',{class:'mut',style:'margin-top:8px'},'Hearth tried to repair this and couldn’t do it by itself.'):null,
+      el('div',{class:'acts',style:'margin-top:10px'},c.tried?null:btn('Repair it',()=>post('/api/server/repair',{slug:p.slug}),'sm p','wrench'),ssub==='console'?null:btn('Console',sub('console'),'sm gh'),btn('Open logs',()=>openDir(p.slug,'server/logs'),'sm gh','folder'))),shut):null,
     p.server_stale?el('div',{class:'banner w'},icon('alert'),el('div',{class:'grow'},el('div',{class:'nm'},'The server still runs the old version'),el('div',{class:'mut'},`You changed this instance to Minecraft ${p.mc}${p.loader_ver?' · '+p.loader_ver:''}. Update the server so both match. Its world and settings stay.`)),btn('Update server',()=>post('/api/server/create',{slug:p.slug,ram_mb:p.ram_mb,eula:!!p.eula}),'sm p','refresh')):null)}
 const srvStart=p=>{if(!p.eula){toast('Accept the EULA first.',1);ssub='overview';tab();return}post('/api/server/start',{slug:p.slug}).then(j=>{if(j.ok){ssub='console';logN=-1;tab()}})};
 const srvBtns=(p,start)=>p.running?[btn('Stop',()=>post('/api/server/stop',{slug:p.slug}),'d','stop'),btn('Restart',()=>post('/api/server/restart',{slug:p.slug}),'','refresh')]:[btn(start||'Start server',()=>srvStart(p),'g','play')];
-async function sOver(p){const ss=$('ss');ss.replaceChildren(loadingEl());const [bk,pr]=await Promise.all([gj('/api/backups?slug='+p.slug).catch(()=>[]),gj('/api/props?slug='+p.slug).catch(()=>({}))]),port=(pr.values&&pr.values['server-port'])||'25565';
+async function sOver(p){const ss=$('ss');ss.replaceChildren(loadingEl());const [bk,pr]=await Promise.all([bkList(p,'server'),gj('/api/props?slug='+p.slug).catch(()=>({}))]),port=(pr.values&&pr.values['server-port'])||'25565';
   if(!ss.isConnected)return;p=pk(p.slug)||p;ss.replaceChildren(p.eula?null:el('div',{class:'banner w'},icon('info'),el('div',{class:'grow'},el('div',{class:'nm'},'Accept the Minecraft EULA'),el('div',{class:'mut'},'Minecraft servers need you to agree to Mojang’s license before they start. Read it at ',el('a',{href:'#',onclick:e=>{e.preventDefault();openUrl('https://aka.ms/MinecraftEULA')}},'aka.ms/MinecraftEULA'),'.')),btn('I accept the EULA',()=>post('/api/server/eula',{slug:p.slug}).then(j=>j.ok&&(toast('EULA accepted'),tab())),'p','check')),
     el('div',{class:'sec'},el('div',{class:'row2'},el('h2',{},p.running?'Server is running':'Server is stopped'),chip(gb(p.ram_mb)+' RAM')),
     el('div',{class:'acts',style:'margin:10px 0 0'},srvBtns(p),p.running?btn('Console',()=>{ssub='console';tab()},'p'):null,btn('Server folder',()=>openDir(p.slug,'server'),'','folder'))),
@@ -1220,12 +1305,13 @@ async function sOver(p){const ss=$('ss');ss.replaceChildren(loadingEl());const [
       el('p',{class:'mut',style:'margin-top:10px'},`Friends elsewhere need port ${port} forwarded on your router, or a tunnel such as playit.gg.`)),
     el('div',{class:'sec'},el('div',{class:'row2'},el('h2',{},'World backups'),el('div',{class:'acts m0'},
       btn('Back up now',()=>{post('/api/backup/create',{slug:p.slug}).then(poll)},'p sm','archive'),btn('Folder',()=>openDir(p.slug,'backups'),'sm','folder'))),
-      el('div',{style:'margin-top:8px'},Array.isArray(bk)&&bk.length?bk.slice(0,6).map(b=>el('div',{class:'row'},el('div',{class:'grow nm'},b.name),el('span',{class:'mut'},fsz(b.size)),btn('',async()=>{if(!(await ask('Delete this backup?','“'+b.name+'” is deleted for good.')))return;post('/api/backup/delete',{slug:p.slug,name:b.name}).then(()=>tab())},'sm d ic gh','trash','Delete'))):el('p',{class:'mut'},'No backups yet – back up before updating mods or the server.'))))}
+      p.running?el('p',{class:'mut'},'Stop the server to restore a backup.'):null,el('p',{class:'mut'},p.srv_backup_h?`Automatic: every ${p.srv_backup_h} h while the server is online.`:'Hearth can also do this by itself: Resources → Automatic backups.'),bk))}
 function sCons(p){const pre=el('pre',{id:'con'},p.running?'Loading…':'Server is stopped. Start it to see output.');
   const hist=[];let hi=0;
   const send=()=>{if(c.value){post('/api/server/cmd',{slug:p.slug,text:c.value});hist.push(c.value);hi=hist.length;c.value=''}};
   const c=el('input',{placeholder:'Command, e.g. op Steve',class:'grow',onkeydown:e=>{if(e.key==='Enter')send();else if(e.key==='ArrowUp'&&hi>0){c.value=hist[--hi]}else if(e.key==='ArrowDown'&&hi<hist.length){c.value=hist[++hi]||''}}});
-  const acts=el('div',{class:'acts m0',id:'sact'},srvBtns(p,'Start'));$('ss').replaceChildren(pre,el('div',{class:'bar'},c,btn('Send',send,'p'),acts));logN=-1;slog()}
+  const acts=el('div',{class:'acts m0',id:'sact'},srvBtns(p,'Start'));const quick=[['Who is online','list'],['Day','time set day'],['Night','time set night'],['Clear weather','weather clear'],['Keep inventory on','gamerule keepInventory true'],['Save world','save-all']];
+  $('ss').replaceChildren(el('div',{class:'quick'},quick.map(([l,x])=>el('button',{class:'pill',title:'/'+x,onclick:()=>pk(p.slug)?.running?post('/api/server/cmd',{slug:p.slug,text:x}):toast('Start the server first.',1)},l))),pre,el('div',{class:'bar'},c,btn('Send',send,'p'),acts));logN=-1;slog()}
 async function slog(){if(route.page!=='instance'||route.tab!=='server'||ssub!=='console')return;const con=$('con');if(!con)return;
   let r;try{r=await gj(`/api/log?slug=${route.slug}&n=${logN}`)}catch(e){return}if(r.same||selIn(con))return;logN=r.n;const b=con.scrollTop+con.clientHeight>=con.scrollHeight-20;con.textContent=r.lines.join('\n')||'(no output yet)';if(b)con.scrollTop=con.scrollHeight}
 const PFG=[['Players & access',[
@@ -1252,9 +1338,15 @@ async function sProps(p){const ss=$('ss');ss.replaceChildren(loadingEl());let r;
         else{i=el('input',{type:t,value:v[k]??'',placeholder:d||'',onchange:()=>save(k,i.value)})}form.push(el('label',{},l),i)}}
     return el('div',{class:'sec'},el('h2',{style:'margin-bottom:6px'},title),rows,form.length?el('div',{class:'form',style:'margin-top:14px'},form):null)});
   ss.replaceChildren(el('p',{class:'mut'},(r.exists?'Changes save automatically.':'Created on first start – you can pre-set values now. Changes save automatically.')+(p.running?' The server is running – restart it to apply.':'')),...groups)}
-function sRes(p){loadJavas();const save=b=>post('/api/pack/settings',{slug:p.slug,...b}).then(j=>{if(j.ok){savedPing();if(p.running)toast('Saved – restart the server to apply')}});
+function sRes(p){loadJavas();const auto=b=>post('/api/pack/settings',{slug:p.slug,...b}).then(j=>{if(j.ok)savedPing()}),ar=el('input',{type:'checkbox',class:'sw',onchange:()=>auto({srv_autorestart:ar.checked})});ar.checked=!!p.srv_autorestart;const af=el('input',{type:'checkbox',class:'sw',onchange:()=>auto({srv_autofix:af.checked})});af.checked=p.srv_autofix!==false;
+  const save=b=>post('/api/pack/settings',{slug:p.slug,...b}).then(j=>{if(j.ok){savedPing();if(p.running)toast('Saved – restart the server to apply')}});
   const rs=ramSlider('Server memory',p.ram_mb,`suggested ${S.ram_rec} GB`,v=>save({ram_mb:v})),ja=ta(p.jvm_args,'Extra server JVM arguments');ja.onchange=()=>save({jvm_args:ja.value});
-  $('ss').replaceChildren(el('div',{class:'sec'},rs.el,el('div',{class:'mut',style:'margin:16px 0 6px'},'Extra JVM arguments (saved when you leave the box)'),ja))}
+  $('ss').replaceChildren(el('div',{class:'sec'},rs.el,el('div',{class:'mut',style:'margin:16px 0 6px'},'Extra JVM arguments (saved when you leave the box)'),ja),
+    el('div',{class:'sec'},el('h2',{},'Automatic care'),
+      el('div',{class:'srow'},el('div',{class:'grow'},el('b',{},'Automatic backups'),el('div',{class:'mut'},'Saves the world while the server is online. Only the newest automatic backups are kept; your own never get removed.')),
+        selectOf([[0,'Off'],[1,'Every hour'],[3,'Every 3 hours'],[6,'Every 6 hours'],[12,'Every 12 hours'],[24,'Every day']],p.srv_backup_h||0,v=>auto({srv_backup_h:+v}),'Automatic backups'),selectOf([[3,'Keep 3'],[5,'Keep 5'],[10,'Keep 10'],[20,'Keep 20']],p.srv_backup_keep||5,v=>auto({srv_backup_keep:+v}),'How many to keep')),
+      el('label',{class:'srow'},el('div',{class:'grow'},el('b',{},'Repair after an error'),el('div',{class:'mut'},'If a mod, the memory, Java or a used port stops the server, Hearth fixes it and tells you when you can start it again.')),af),
+      el('label',{class:'srow'},el('div',{class:'grow'},el('b',{},'Restart after a crash'),el('div',{class:'mut'},'Starts the server again if it crashes, at most 3 times in 15 minutes.')),ar)))}
 
 /* ---- Instance settings: every field saves on its own ---- */
 function tSettings(p){loadJavas();
@@ -1283,7 +1375,7 @@ function tSettings(p){loadJavas();
       row('Fullscreen','',selectOf([['','Use the default ('+(S.settings.game_fullscreen?'On':'Off')+')'],['on','On'],['off','Off']],p.fullscreen===true?'on':p.fullscreen===false?'off':'',v=>save({fullscreen:v?v==='on':'default'}),'Fullscreen'))),
     el('div',{class:'sec'},el('h2',{},'Java and memory'),el('div',{style:'margin:8px 0 6px'},rs.el),row('Java tuning','Garbage-collector presets. Performance helps big modpacks; Low memory helps PCs with 8 GB or less.',preset),
       el('div',{class:'srow col'},el('b',{},'Java path'),el('div',{class:'mut'},'Leave empty – Hearth picks and downloads the right Java for this Minecraft version.'),jp),el('div',{class:'srow col'},el('b',{},'Extra JVM arguments'),ja)),
-    el('div',{class:'sec'},el('h2',{},'Versions'),verRow||el('p',{class:'mut'},'—')),
+    el('div',{class:'sec'},el('h2',{},'Versions'),canUpdatePack(p)?row('Modpack version',p.version||'',btn('Change…',()=>packVersion(p),'sm','refresh')):null,verRow||el('p',{class:'mut'},'—')),
     el('div',{class:'sec'},el('h2',{},'Manage'),el('div',{class:'acts m0'},btn('Duplicate',()=>post('/api/instance/duplicate',{slug:p.slug}),'','copy'),
       btn('Desktop shortcut',()=>post('/api/shortcut',{slug:p.slug}).then(j=>j.ok&&toast('Shortcut added to your desktop')),'','ext'),btn('Export .mrpack',()=>exportPack(p),'','upload'),btn('Open folder',()=>openDir(p.slug,'minecraft'),'','folder'))),
     el('div',{class:'sec',style:'border-color:color-mix(in srgb,var(--bad) 30%,var(--ln))'},el('h2',{},'Delete instance'),el('p',{class:'mut'},'Removes the instance with its worlds, mods and server. It stays in Hearth’s trash for 7 days.'),btn('Delete instance…',()=>deleteInstance(p),'dd','trash')))}
@@ -1366,7 +1458,7 @@ const kText=(...a)=>a.filter(x=>typeof x==='string').join(' ').toLowerCase();
 function sRow(label,desc,ctl){return el('div',{class:'srow','data-k':kText(label,desc)},el('div',{class:'grow'},el('b',{},label),desc?el('div',{class:'mut'},desc):null),ctl)}
 function sCol(label,desc,...ctl){return el('div',{class:'srow col','data-k':kText(label,desc)},el('div',{},el('b',{},label),desc?el('div',{class:'mut'},desc):null),...ctl)}
 function sSw(label,desc,val,on){const c=el('input',{type:'checkbox',class:'sw',onchange:async()=>{const r=await on(c.checked);if(r&&r.error)c.checked=!c.checked}});c.checked=!!val;return el('label',{class:'srow','data-k':kText(label,desc)},el('div',{class:'grow'},el('b',{},label),desc?el('div',{class:'mut'},desc):null),c)}
-const SSEC=[['appearance','Appearance','brush'],['sound','Sound','music'],['play','Playing','game'],['java','Java & memory','sliders'],['downloads','Downloads & updates','dl'],['accounts','Accounts & keys','key'],['discord','Discord','chat'],['storage','Storage','hdd'],['about','About','info']];
+const SSEC=[['appearance','Appearance','brush'],['play','Playing','game'],['java','Java & memory','sliders'],['downloads','Downloads & updates','dl'],['accounts','Accounts & keys','key'],['discord','Discord','chat'],['storage','Storage','hdd'],['about','About','info']];
 function pSettings(){const st=S.settings;loadJavas();
   const secs={};const sec=(id,title,...k)=>{const lead=k[0]&&k[0].tagName==='P'?k.shift():null;return secs[id]=el('section',{class:'spane',id:'set-'+id,role:'tabpanel','data-k':title.toLowerCase()},el('h2',{},title),lead,el('div',{class:'sec'},...k))};
   /* appearance */
@@ -1374,7 +1466,8 @@ function pSettings(){const st=S.settings;loadJavas();
   const saveTheme=()=>saveSet({theme:th},1);
   const drSw=()=>swEl.replaceChildren(...PRESETS.map(([n,c])=>el('button',{class:'swatch'+(th.accent.toLowerCase()===c?' on':''),style:`background:${c}`,title:n,onclick:()=>{th.accent=c;custom.value=c;drSw();applyTheme(th);saveTheme()}})),custom);
   custom.oninput=()=>{th.accent=custom.value;applyTheme(th)};custom.onchange=()=>{drSw();saveTheme()};drSw();
-  const fontEl=el('div',{class:'seg'}),sizeEl=el('div',{class:'seg'}),bgEl=el('div',{class:'bgs'}),bgCtl=el('div'),densEl=el('div',{class:'seg'});
+  const fontEl=el('div',{class:'seg'}),sizeEl=el('div',{class:'seg'}),bgEl=el('div',{class:'bgs'}),bgCtl=el('div'),densEl=el('div',{class:'seg'}),glassEl=el('div',{class:'seg'});
+  const drGlass=()=>glassEl.replaceChildren(...[['glass','Glass'],['solid','Solid']].map(([k,l])=>el('button',{class:(S.settings.ui_style||'glass')===k?'on':'',onclick:()=>{S.settings.ui_style=k;drGlass();syncGlass();saveSet({ui_style:k})}},l)));drGlass();
   const drFont=()=>fontEl.replaceChildren(...FONTS.map(([k,l,f])=>el('button',{class:'fnt'+(th.font===k?' on':''),style:`font-family:${f}`,onclick:()=>{th.font=k;drFont();applyTheme(th);saveTheme()}},l)));drFont();
   const drSize=()=>sizeEl.replaceChildren(...[['Small',.92],['Normal',1],['Large',1.1],['XL',1.2]].map(([l,v])=>el('button',{class:Math.abs(th.scale-v)<.01?'on':'',onclick:()=>{th.scale=v;drSize();applyTheme(th);saveTheme()}},l)));drSize();
   const drDens=()=>densEl.replaceChildren(...[['comfortable','Comfortable'],['compact','Compact']].map(([k,l])=>el('button',{class:(S.settings.density||'comfortable')===k?'on':'',onclick:()=>{saveSet({density:k}).then(()=>{document.documentElement.classList.toggle('compact',k==='compact');drDens()})}},l)));drDens();
@@ -1386,25 +1479,11 @@ function pSettings(){const st=S.settings;loadJavas();
     const on=th.bg.kind!=='none',sl=(l,key,max)=>{const o=el('input',{type:'range',min:0,max,value:th.bg[key],oninput:()=>{th.bg[key]=+o.value;applyTheme(th)},onchange:saveTheme});return el('div',{class:'rng'},el('span',{},l),o)};
     bgCtl.replaceChildren(...(on?[sl('Darken','dim',85),th.bg.kind==='image'?sl('Blur','blur',30):null,th.bg.kind==='image'?el('div',{class:'acts',style:'margin:12px 0 0'},btn('Remove my image',async()=>{await post('/api/bg/clear',{});th.bg.ver=0;th.bg.kind='none';drBg();applyTheme(th);saveTheme()},'sm d','trash')):null]:[]))};drBg();
   const drMode=()=>modeSeg.replaceChildren(...[['dark','Dark'],['black','Black'],['light','Light']].map(([k,l])=>el('button',{class:th.mode===k?'on':'',onclick:()=>{th.mode=k;drMode();applyTheme(th);saveTheme()}},l)));drMode();
-  sec('appearance','Appearance',el('p',{class:'mut'},'Changes apply and save instantly.'),sCol('Accent colour','',swEl),sRow('Style','Dark, pure black (OLED) or light.',modeSeg),sCol('Font','',fontEl),sRow('Interface size','',sizeEl),sRow('Density','Compact fits more on smaller screens.',densEl),
+  sec('appearance','Appearance',el('p',{class:'mut'},'Changes apply and save instantly.'),sCol('Accent colour','',swEl),sRow('Look','Glass: see-through panels with light behind them. Solid: plain panels.',glassEl),sRow('Style','Dark, pure black (OLED) or light.',modeSeg),sCol('Font','',fontEl),sRow('Interface size','',sizeEl),sRow('Density','Compact fits more on smaller screens.',densEl),
     sSw('Icon-only navigation','Hides the labels in the top bar – more room on small screens.',st.rail_collapsed,v=>saveSet({rail_collapsed:v}).then(r=>{renderRail(1);return r})),
-    sSw('Reduced effects','Turns off animations and blur. Pick this if Hearth ever feels choppy on an older PC.',st.lite,v=>{document.documentElement.classList.toggle('lite',v);return saveSet({lite:v})}),
+    sSw('Reduced effects','Turns off animations and blur. Pick this if Hearth ever feels choppy on an older PC.',st.lite,v=>{document.documentElement.classList.toggle('lite',v);return saveSet({lite:v}).then(r=>{syncGlass();return r})}),
     sRow('Start page','What Hearth opens on.',selectOf([['home','Home'],['library','Library'],['discover','Discover']],st.start_page||'home',v=>saveSet({start_page:v}))),
     sCol('Background','',bgEl,bgCtl));
-  /* sound */
-  const a=audioCfg(),saveA=()=>{S.settings.audio=a;saveSet({audio:a},1);auSync();renderRail(1)};
-  const arow=(lab,k,vk,desc)=>{const c=el('input',{type:'checkbox',class:'sw',onchange:()=>{a[k]=c.checked;saveA();if(k==='ui'&&c.checked)setTimeout(()=>sfx('done'),50)}});c.checked=a[k];const r=el('input',{type:'range',min:0,max:100,value:a[vk],oninput:()=>{a[vk]=+r.value;AU.cfg=a;if(vk==='mvol'&&AU.mus&&AU.playing)AU.mus.gain.setTargetAtTime(a.mvol/100*.9,AU.ctx.currentTime,.1)},onchange:()=>{saveA();if(vk==='uivol')sfx('done')}});
-    return el('div',{class:'srow col','data-k':kText(lab,desc)},el('label',{class:'row2',style:'cursor:pointer'},el('div',{},el('b',{},lab),el('div',{class:'mut'},desc)),c),el('div',{class:'rng'},el('span',{},'Volume'),r))};
-  const songBox=el('div',{style:'display:grid;gap:8px'});
-  const drSongs=()=>{const list=S.settings.songs||[],cur=a.song||'ambient';
-    const item=(id,title,sub,del)=>el('div',{class:'opt'+(cur===id?' on':''),style:'display:flex;align-items:center;gap:12px;padding:10px 14px',onclick:()=>{a.song=id;saveA();drSongs()}},el('div',{class:'grow'},el('div',{class:'nm'},title),sub?el('div',{class:'mut'},sub):null),del);
-    songBox.replaceChildren(item('ambient','Hearth ambient','Built-in calm music, made on the fly'),
-      ...list.map(s=>item(s.id,s.name,fsz(s.size),btn('',async e=>{e.stopPropagation();if(!(await ask('Remove “'+s.name+'”?','The song file is removed from Hearth.','Remove')))return;post('/api/music/delete',{id:s.id}).then(async()=>{if(a.song===s.id){a.song='ambient';saveA()}await poll();drSongs()})},'sm d ic gh','trash','Remove'))),
-      list.length>1?item('shuffle','Shuffle my songs','Plays all your songs in random order'):null,
-      el('div',{class:'acts',style:'margin:6px 0 0'},btn('Add your own song',()=>{const f=el('input',{type:'file',accept:'audio/*,.mp3,.ogg,.wav,.m4a,.flac,.opus,.aac',multiple:true,style:'display:none',onchange:async()=>{let last=null;
-        for(const file of f.files){const r=await fetch('/api/music/upload',{method:'POST',headers:{'X-Hearth':'1','X-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file}).then(r=>r.json()).catch(e=>({error:String(e)}));if(r.error)toast(r.error,1);else last=r.id}
-        if(last){a.song=last;await poll();saveA();toast('Added – now playing in the background');drSongs()}}});document.body.append(f);f.click();setTimeout(()=>f.remove(),60000)},'p sm','upload'),el('span',{class:'mut'},'mp3, ogg, wav, m4a, flac – stays on this PC')))};drSongs();
-  sec('sound','Sound',el('p',{class:'mut'},'Hearth makes its own gentle sounds and calm background music. Music pauses while the game is running.'),arow('Background music','music','mvol','Pauses while Minecraft runs.'),sCol('Music','Pick what plays.',songBox),arow('Interface sounds','ui','uivol','Soft clicks and chimes.'));
   /* playing */
   let lm=st.launch_mode||'official';const lmSeg=el('div',{class:'seg'}),offn=el('input',{value:st.offline_name||'',placeholder:'Offline username',style:'width:240px',onchange:()=>{const v=offn.value.trim();if(v&&!/^\w{3,16}$/.test(v)){toast('A username is 3–16 letters, numbers or underscores.',1);return}saveSet({offline_name:v})}}),offRow=sRow('Offline username','Used in Offline mode.',offn);
   const drLm=()=>{lmSeg.replaceChildren(...[['official','Minecraft Launcher'],['offline','Offline'],['hearth','Hearth sign-in']].map(([k,l])=>el('button',{class:lm===k?'on':'',onclick:()=>{lm=k;saveSet({launch_mode:k,launch_chosen:true});drLm()}},l)));offRow.style.display=lm==='offline'?'':'none'};drLm();
@@ -1461,7 +1540,7 @@ function pSettings(){const st=S.settings;loadJavas();
       s.packs.length?el('details',{style:'margin-top:10px'},el('summary',{class:'mut',style:'cursor:pointer'},'Largest instances'),s.packs.slice(0,10).map(p=>el('div',{class:'row'},el('span',{class:'grow'},p.name),el('span',{class:'mut'},fsz(p.size))))):null);
     loadTrash()}
   async function loadTrash(){const t=await gj('/api/trash').catch(()=>[]);if(!document.contains(trBox))return;
-    trBox.replaceChildren(t.length?el('div',{},t.map(x=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm'},x.label),el('div',{class:'mut'},({instance:'Instance',mod:'Mod',world:'World'}[x.kind]||x.kind)+' · deleted '+when(x.ts))),
+    trBox.replaceChildren(t.length?el('div',{},t.map(x=>el('div',{class:'row'},el('div',{class:'grow'},el('div',{class:'nm'},x.label),el('div',{class:'mut'},({instance:'Instance',mod:'Mod',world:'World',screenshot:'Screenshot'}[x.kind]||x.kind)+' · deleted '+when(x.ts))),
       btn('Restore',async()=>{const r=await post('/api/trash/restore',{id:x.id});if(r.ok){toast('Restored');loadTrash()}},'sm','undo'),btn('',async()=>{if(!(await ask('Delete for good?','“'+x.label+'” can’t be restored after this.')))return;const r=await post('/api/trash/purge',{id:x.id});if(r.ok)loadStorage(1)},'sm ic d gh','trash','Delete for good'))),
       el('div',{class:'acts'},btn('Empty trash',async()=>{if(!(await ask('Empty the trash?',t.length+' item'+(t.length>1?'s':'')+' will be deleted for good.','Empty trash')))return;const r=await post('/api/trash/purge',{});if(r.ok)loadStorage(1)},'sm d','trash'))):el('p',{class:'mut'},'The trash is empty.'))}
   /* about */
@@ -1484,18 +1563,20 @@ function pSettings(){const st=S.settings;loadJavas();
   filter();setTimeout(rpcSync,0)}
 
 /* ---------------- loop ---------------- */
-const sig=()=>JSON.stringify([S.packs.map(p=>[p.slug,p.name,p.running,p.playing,p.playing_vanilla,p.server_ready,p.mods,p.smods,p.ram_mb,p.play_ram_mb,p.added_ids,p.eula,p.fav,p.group,p.color,p.icon,p.updates_n,p.crash&&p.crash.ts,p.server_crash&&p.server_crash.ts,p.server_stale,(p.failed||[]).length,p.mc,p.loader_ver,p.notes,p.launch_mode,p.last_played]),S.accounts,S.login.status]);
-const jobsShown=new Map(),jobRun=new Set(),jobEnd=new Map();let jobsSeen=false;
+const sig=()=>JSON.stringify([S.packs.map(p=>[p.slug,p.name,p.running,p.playing,p.playing_vanilla,p.server_ready,p.mods,p.smods,p.ram_mb,p.play_ram_mb,p.added_ids,p.eula,p.fav,p.group,p.color,p.icon,p.updates_n,p.crash&&p.crash.ts,p.server_crash||0,p.server_stale,(p.failed||[]).length,p.mc,p.loader_ver,p.notes,p.launch_mode,p.last_played,!!gameJob(p),p.pack_update&&p.pack_update.id]),S.accounts,S.login.status]);
+const jobsShown=new Map(),jobRun=new Set(),jobEnd=new Map(),fixSeen=new Set();let jobsSeen=false;
 const jobCtl=(j,a)=>post('/api/job/control',{key:j.key,action:a});
 /* a finished backup shows up in the open Backups / Worlds tab without leaving it */
-function jobFinished(j){if(route.page==='instance'&&j.slug===route.slug&&j.kind==='backup'&&(['backups','worlds'].includes(route.tab)||route.tab==='server'&&ssub==='overview')&&!document.querySelector('.mask'))tab(true)}
-function showJobs(){const box=$('toasts');const vis=dlOpen?[]:S.jobs.filter(j=>!j.done||(j.age??0)<12);
+function jobFinished(j){if(route.page==='instance'&&j.slug===route.slug&&j.kind==='backup'&&(['backups','worlds'].includes(route.tab)&&!document.activeElement?.matches('input')||route.tab==='server'&&ssub==='overview')&&!document.querySelector('.mask'))tab(true)}
+function showJobs(){const box=$('toasts');const vis=dlOpen?[]:S.jobs.filter(j=>!j.done||(j.age??0)<12&&(j.err||!(j.key||'').startsWith('serverfix:')));   // a finished repair has its own message with a Start button
   const now=Date.now()/1000;
   for(const j of S.jobs){if(!j.done){jobRun.add(j.key);continue}
-    if(jobRun.delete(j.key)&&j.msg!=='Cancelled')sfx(j.err?'err':'done');
+    jobRun.delete(j.key);
     const end=now-(j.age||0),prev=jobEnd.get(j.key);jobEnd.set(j.key,end);   // quick jobs can start and finish between two polls
     if(jobsSeen&&(prev===undefined||Math.abs(end-prev)>2))jobFinished(j)}
   jobsSeen=true;
+  for(const p of S.packs){const c=p.server_crash,k=c&&!c.fixing&&c.fixed&&c.fixed.length?p.slug+c.ts:'';if(!k||fixSeen.has(k))continue;fixSeen.add(k);
+    toast(c.reasons.length?`The server of “${p.name}” is fixed. You can start it now.`:`Hearth changed something on the server of “${p.name}”. Try starting it.`,0,{label:'Start',run:async()=>{await go('instance',{slug:p.slug,tab:'server'});const q=pk(p.slug);if(q)srvStart(q)}},60000)}
   for(const k of jobRun)if(!S.jobs.some(j=>j.key===k))jobRun.delete(k);
   for(const j of vis){const k=j.key||j.msg;let o=jobsShown.get(k);
     if(!o){const msg=el('span',{class:'tm'}),ttl=el('div',{class:'nm ell',style:'font-size:12.5px'}),pct=el('span',{class:'mut'}),fill=el('i'),bar=el('div',{class:'pbar'},fill),spin=el('span',{class:'spin'}),
@@ -1511,22 +1592,21 @@ function showJobs(){const box=$('toasts');const vis=dlOpen?[]:S.jobs.filter(j=>!
   for(const [k,o] of jobsShown)if(!keys.has(k)){o.t.classList.add('out');setTimeout(()=>o.t.remove(),260);jobsShown.delete(k)}}
 let lastTheme='';
 function syncTheme(){const t=JSON.stringify(S.settings.theme||{});if(t!==lastTheme&&!document.activeElement?.matches('input[type=color]')){lastTheme=t;applyTheme(S.settings.theme)}
-  document.documentElement.classList.toggle('lite',!!S.settings.lite);document.documentElement.classList.toggle('compact',S.settings.density==='compact')}
-let pollBusy=null,pollAgain=false,discHave=-1;
+  document.documentElement.classList.toggle('lite',!!S.settings.lite);syncGlass();document.documentElement.classList.toggle('compact',S.settings.density==='compact')}
+let pollBusy=null,pollAgain=false;
 function poll(){if(pollBusy){pollAgain=true;return pollBusy}pollBusy=doPoll().finally(()=>{pollBusy=null;if(pollAgain){pollAgain=false;poll()}});return pollBusy}
-const srvSig=p=>p?JSON.stringify([p.running,p.server_ready,p.eula,p.ram_mb,p.server_crash,p.server_stale]):'',ovSig=p=>p?JSON.stringify([p.notes,p.mods,p.loader,p.mc,p.loader_ver]):'',wSig=p=>p?JSON.stringify([p.last_played,p.playing,p.playing_vanilla]):'';
-async function doPoll(){const a=sig(),was=route.page==='instance'?pk(route.slug):null,s0=srvSig(was),o0=ovSig(was),w0=wSig(was);const prevJobs=new Map(S.jobs.filter(j=>!j.done).map(j=>[j.key,j.slug]));S=await gj('/api/state');syncTheme();showJobs();auSync();
+const srvSig=p=>p?JSON.stringify([p.running,p.server_ready,p.eula,p.ram_mb,p.server_crash,p.server_stale]):'',ovSig=p=>p?JSON.stringify([p.pack_update,p.version,p.notes,p.mods,p.loader,p.mc,p.loader_ver]):'',wSig=p=>p?JSON.stringify([p.last_played,p.playing,p.playing_vanilla]):'';
+async function doPoll(){const a=sig(),was=route.page==='instance'?pk(route.slug):null,s0=srvSig(was),o0=ovSig(was),w0=wSig(was);const prevJobs=new Map(S.jobs.filter(j=>!j.done).map(j=>[j.key,j.slug]));S=await gj('/api/state');syncTheme();showJobs();
   const w=$('warn');w.style.display=S.java_warn?'block':'none';w.textContent='Java was not found and automatic download is off. Turn it on in Settings → Java & memory, or choose a Java path.';
-  if(dlOpen)drawDownloads();rpcSync();
+  if(dlOpen)drawDownloads();rpcSync();syncInst();
   const typing=document.activeElement&&document.activeElement.matches('input,textarea,select')&&!document.activeElement.matches('[type=checkbox],[type=range]');
   const modalOpen=!!document.querySelector('.mask');
   if(sig()!==a){const pg=route.page;
     if((pg==='home'||pg==='library'||pg==='servers'||pg==='account')&&!typing&&!modalOpen&&!document.querySelector('.ctx')){const y=$('view').scrollTop;render(true);$('view').scrollTop=y}
-    else if(pg==='discover'&&!typing&&dres&&S.packs.length!==discHave){discHave=S.packs.length;const y=$('view').scrollTop;drawD(0);$('view').scrollTop=y}
+    else if(pg==='discover'&&!typing&&dres)syncInst()
     else if(pg==='detail'){pDetail.refresh&&pDetail.refresh()}
     else if(pg==='instance'){if(!pk(route.slug)){go('library');return}hero();crashBox();failBox();drawTabs();const p=pk(route.slug),t=route.tab;
-      if(t==='add'&&tAdd.show&&$('mr'))tAdd.show();
-      else if(t==='server'&&srvSig(p)!==s0){srvBox(p);const c=$('sact');if(c&&c.isConnected)c.replaceChildren(...srvBtns(p,'Start'));else if(ssub!=='properties'&&!typing&&!modalOpen)tab(true)}
+      if(t==='server'&&srvSig(p)!==s0){srvBox(p);const c=$('sact');if(c&&c.isConnected)c.replaceChildren(...srvBtns(p,'Start'));else if(ssub!=='properties'&&!typing&&!modalOpen)tab(true)}
       else if(!typing&&!modalOpen&&(t==='overview'&&ovSig(p)!==o0||t==='worlds'&&wSig(p)!==w0))tab(true)}}
   else if(route.page==='instance'){hero();failBox()}
   /* a job of this instance ended: show its result in the open tab, in place */
@@ -1536,15 +1616,12 @@ async function doPoll(){const a=sig(),was=route.page==='instance'?pk(route.slug)
   if(route.page==='instance'){glog();slog()}}
 async function tick(){if(!document.hidden)try{await poll()}catch(e){}setTimeout(tick,(S.jobs.some(j=>!j.done)||S.packs.some(p=>p.running||p.playing||p.playing_vanilla)||S.login.status==='waiting')?1000:5000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
-/* startup (3.0.2): build the first page under the splash, let it paint, then fade the splash out.
-   Audio (reverb buffer, music, start chime) waits until the reveal so it doesn't compete with the intro animation. */
-const T0=performance.now();let booted=false;
+/* startup (3.0.2): build the first page under the splash, let it paint, then fade the splash out. */
+const T0=performance.now();
 const frames=n=>new Promise(r=>{const f=()=>--n<=0?r():requestAnimationFrame(f);requestAnimationFrame(f)});
 const hideSplash=async()=>{const s=$('splash');if(!s||s.classList.contains('out'))return;
   await Promise.race([frames(2),new Promise(r=>setTimeout(r,400))]);/* rAF stops in a minimized window */await new Promise(r=>setTimeout(r,Math.max(450,1500-(performance.now()-T0))));
-  s.classList.add('out');setTimeout(()=>s.remove(),700);
-  setTimeout(()=>{booted=true;if(S.settings&&S.settings.audio)AU.cfg=audioCfg();auInit();
-    const go2=()=>{sfx('start');auSync()};if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().then(go2,()=>{});else go2()},120)};
+  s.classList.add('out');setTimeout(()=>s.remove(),700)};
 poll().then(()=>{const sp=S.settings.start_page;if(sp&&sp!=='home'&&!new URLSearchParams(location.search).get('play'))route={page:sp};render();tick();hideSplash();bootExtras()},()=>{render();tick();hideSplash()});
 function bootExtras(){const q=new URLSearchParams(location.search).get('play');
   if(q){history.replaceState(null,'',location.pathname);const p=pk(q);if(p){go('instance',{slug:q,tab:'overview'});setTimeout(()=>play(p,false),1200)}}

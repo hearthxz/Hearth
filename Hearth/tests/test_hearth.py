@@ -397,6 +397,195 @@ class Servers(Base):
             P.start_server(b)
 
 
+    def test_restart_after_crash_stops_looping(self):
+        slug, d = self.pack(srv_autorestart=True)
+        st, starts = {"was_online": True}, []
+        with mock.patch.dict(P.sstats, {slug: st}), mock.patch.dict(P.logs, {slug: []}), mock.patch.object(P.time, "sleep", lambda s: None), \
+                mock.patch.object(P, "start_server", starts.append):
+            for _ in range(5):
+                P.auto_restart(slug, st)
+            self.assertEqual(len(starts), 3)
+            P.auto_restart(slug, {"was_online": False})          # never came online: a setup problem, not a crash
+            self.assertEqual(len(starts), 3)
+
+    def test_automatic_backups_keep_the_newest_and_yours(self):
+        slug, d = self.pack()
+        self.server(slug, d)
+        (d / "server" / "world").mkdir()
+        (d / "server" / "world" / "level.dat").write_text("now")
+        b = P.backups_dir(slug)
+        b.mkdir()
+        for i, n in enumerate(("auto-world-1.zip", "auto-world-2.zip", "world-mine.zip")):
+            jar(b / n, {"world/level.dat": "x"})
+            os.utime(b / n, (1000 + i, 1000 + i))
+        P.do_backup(slug, 2)
+        names = sorted(x.name for x in b.iterdir())
+        self.assertEqual((len(names), "auto-world-1.zip" in names, "world-mine.zip" in names), (3, False, True))
+        self.assertEqual({x["kind"] for x in P.list_backups(slug)}, {"server"})
+
+    def test_backup_runs_when_due(self):
+        slug, _ = self.pack(srv_backup_h=2, srv_backup_keep=4)
+        st, ran = {"t0": 0, "state": "online"}, []
+        with mock.patch.object(P, "do_backup", lambda *a: ran.append(a)):
+            for now in (3600, 7200, 7230, 14400):
+                P.auto_backup(slug, st, now)
+            time.sleep(.2)
+        self.assertEqual(ran, [(slug, 4)] * 2)
+
+    def test_restore_backups(self):
+        slug, d = self.pack()
+        self.server(slug, d)
+        (d / "server" / "world").mkdir()
+        (d / "server" / "world" / "level.dat").write_text("new")
+        jar(P.backups_dir(slug) / "world-a.zip", {"world/level.dat": "old", "world/region/r.mca": "r"})
+        jar(P.backups_dir(slug) / "single.zip", {"saves/Base/level.dat": "s"})
+        jar(P.backups_dir(slug) / "evil.zip", {"world/level.dat": "x", "world/../../../evil.txt": "x"})
+        with mock.patch.dict(P.procs, {slug: mock.Mock(poll=lambda: None)}), self.assertRaisesRegex(ValueError, "Stop the server"):
+            P.restore_backup(slug, "world-a.zip")
+        with self.assertRaises(Exception):
+            P.restore_backup(slug, "evil.zip")
+        self.assertEqual((d / "server" / "world" / "level.dat").read_text(), "new")       # a bad backup changes nothing
+        self.assertFalse(list(P.PACKS.parent.rglob("evil.txt")))
+        P.restore_backup(slug, "world-a.zip")
+        self.assertEqual((d / "server" / "world" / "level.dat").read_text(), "old")
+        self.assertTrue([t for t in manage.trash_list() if "before restore" in t["label"]])
+        self.assertEqual([P.restore_backup(slug, "single.zip") for _ in range(2)], ["Base (restored)", "Base (restored 2)"])
+
+
+class Repair(Base):
+    def crash(self, slug, lines):
+        P.SERVER_CRASH[slug] = {"ts": 1, "code": 1, "reasons": manage.diagnose_server(lines)}
+        manage.do_repair_server(slug)
+        return P.SERVER_CRASH[slug]
+
+    def test_used_port_moves_the_server(self):
+        import socket
+        slug, d = self.pack()
+        self.server(slug, d)
+        with socket.socket() as s:
+            s.bind(("0.0.0.0", 0))
+            s.listen()
+            port = s.getsockname()[1]
+            P.write_props(slug, {"server-port": port - 1})
+            c = self.crash(slug, ["**** FAILED TO BIND TO PORT!"])
+        self.assertGreater(P.server_port(slug), port)
+        self.assertTrue(c["fixed"][0].startswith("Moved the server to port"))
+        self.assertFalse(c["fixing"])
+
+    def test_memory(self):
+        slug, d = self.pack(ram_mb=2048)
+        self.server(slug, d)
+        oom = ["java.lang.OutOfMemoryError: Java heap space"]
+        with mock.patch.object(P, "total_ram_gb", lambda: 8):
+            self.assertTrue(self.crash(slug, oom)["fixed"])
+            self.assertEqual(P.read_meta(slug)["ram_mb"], 4096)
+            self.crash(slug, oom)
+            self.assertEqual(self.crash(slug, oom)["fixed"], [])          # at the limit: says so instead of "fixed"
+
+    def test_mods(self):
+        slug, d = self.pack()
+        srv, toml = self.server(slug, d), lambda i, deps=(): {"META-INF/neoforge.mods.toml": neo_toml(i, deps)}
+        jar(srv / "a.jar", toml("a", ["lib", "off"]))
+        jar(srv / "off.jar.disabled", toml("off"))
+        jar(srv / "twin1.jar", toml("twin"))
+        jar(srv / "twin2.jar", toml("twin"))
+        jar(d / "minecraft" / "mods" / "lib.jar", toml("lib"))            # the game has it, the server doesn't
+        with mock.patch.object(P, "disable_client_only", lambda s: []):
+            c = self.crash(slug, ["MissingModsException"])
+        self.assertEqual(sorted(f.name for f in srv.iterdir()), ["a.jar", "lib.jar", "off.jar", "twin1.jar", "twin2.jar.disabled"])
+        self.assertEqual(len(c["fixed"]), 3)
+        self.assertEqual(manage.health(slug, "server")["errors"], 0)
+
+    def test_says_when_it_cannot(self):
+        slug, d = self.pack()
+        self.server(slug, d)
+        c = self.crash(slug, ["There is not enough space on the disk"])
+        self.assertEqual((c["fixed"], c["tried"]), ([], True))
+        self.assertTrue(P.jobs["serverfix:" + slug]["err"])
+
+    def test_runs_by_itself_when_a_server_dies(self):
+        """A real process that stops the way a server with a used port does."""
+        slug, d = self.pack()
+        self.server(slug, d)
+        (d / "server" / "eula.txt").write_text("eula=true")
+        code = "print('**** FAILED TO BIND TO PORT!'); raise SystemExit(1)"
+        P.update_meta(slug, lambda m: m.update(cmd=["-c", code]))
+        with mock.patch.object(P, "server_java", lambda *a: sys.executable), mock.patch.object(P, "jvm_flags", lambda *a: []):
+            P.start_server(slug)
+            for _ in range(100):
+                if (P.SERVER_CRASH.get(slug) or {}).get("tried"):
+                    break
+                time.sleep(.1)
+        self.assertTrue(P.SERVER_CRASH[slug]["fixed"])
+        self.assertNotEqual(P.server_port(slug), 25565)
+
+    def test_can_be_switched_off(self):
+        slug, _ = self.pack()
+        P._save_pack_settings(slug, {"srv_autofix": False})
+        self.assertIs(P.read_meta(slug)["srv_autofix"], False)
+
+
+class PackUpdate(Base):
+    def test_swap_keeps_what_is_yours(self):
+        slug, d = self.pack(files=[{"path": "mods/a1.jar", "server": True}, {"path": "mods/b1.jar", "server": True}],
+                            added=[{"project_id": "file:mine.jar", "file": "mine.jar"}, {"project_id": "c", "file": "c-mine.jar"}])
+        mc, ids = d / "minecraft", lambda i: {"META-INF/neoforge.mods.toml": neo_toml(i)}
+        jar(mc / "mods" / "a1.jar", ids("a")); jar(mc / "mods" / "b1.jar.disabled", ids("b"))
+        jar(mc / "mods" / "zipped.jar", ids("z")); jar(d / "overrides" / "mods" / "zipped.jar", ids("z"))
+        jar(mc / "mods" / "mine.jar", ids("mine")); jar(mc / "mods" / "c-mine.jar", ids("c"))
+        (mc / "saves" / "W").mkdir(parents=True); (mc / "saves" / "W" / "level.dat").write_text("my world")
+        (mc / "options.txt").write_text("my keys")
+        nd = P.PACKS / (slug + "-new")
+        jar(nd / "minecraft" / "mods" / "a2.jar", ids("a")); jar(nd / "minecraft" / "mods" / "b2.jar", ids("b")); jar(nd / "minecraft" / "mods" / "c2.jar", ids("c"))
+        (nd / "minecraft" / "saves" / "W").mkdir(parents=True); (nd / "minecraft" / "saves" / "W" / "extra.dat").write_text("x")
+        (nd / "minecraft" / "options.txt").write_text("pack keys"); (nd / "minecraft" / "config").mkdir(); (nd / "minecraft" / "config" / "n.toml").write_text("n")
+        P._swap_pack(slug, P.read_meta(slug), d, nd, {})
+        self.assertEqual(sorted(f.name for f in (mc / "mods").iterdir()), ["a2.jar", "b2.jar.disabled", "c2.jar", "mine.jar"])
+        self.assertEqual([f.name for f in (mc / "saves" / "W").iterdir()], ["level.dat"])
+        self.assertEqual((mc / "options.txt").read_text(), "my keys")
+        self.assertTrue((mc / "config" / "n.toml").exists())
+
+    def test_which_version_is_an_update(self):
+        slug, _ = self.pack(src="modrinth", project_id="p", version_id="v1")
+        v = lambda i, mc, t="release": {"id": i, "number": i, "name": i, "type": t, "mc": [mc], "date": ""}
+        vs = [v("v4", "1.21.4"), v("v3b", "1.21.1", "beta"), v("v2", "1.21.1"), v("v1", "1.21.1"), v("v0", "1.21.1")]
+        with mock.patch.object(P, "project_versions", lambda *a: vs):
+            self.assertEqual(P.pack_versions(slug)["update"]["id"], "v2")       # same Minecraft first, no beta, never older
+        self.assertEqual(P.read_meta(slug)["pack_update"]["id"], "v2")
+
+
+class Copies(Base):
+    def test_one_copy_of_a_mod(self):
+        slug, d = self.pack()
+        m, toml = d / "minecraft" / "mods", {"META-INF/neoforge.mods.toml": neo_toml("lib")}
+        jar(m / "lib-old.jar", toml); jar(m / "lib-new.jar", toml)
+        self.assertFalse(P.one_copy(slug, "lib-new.jar", True, False))          # needed by another mod: what is there stays
+        self.assertEqual([f.name for f in m.iterdir()], ["lib-old.jar"])
+        jar(m / "lib-new.jar", toml)
+        self.assertTrue(P.one_copy(slug, "lib-new.jar", False, False))          # picked by the player: replaces it
+        self.assertEqual([f.name for f in m.iterdir()], ["lib-new.jar"])
+
+    def test_switching_a_mod_that_exists_twice(self):
+        slug, d = self.pack()
+        m = d / "minecraft" / "mods"
+        jar(m / "x.jar", {"a": "on"}); jar(m / "x.jar.disabled", {"a": "off"})
+        P.toggle_mod(slug, "client", "x.jar.disabled")
+        self.assertEqual([f.name for f in m.iterdir()], ["x.jar"])
+
+
+class Screenshots(Base):
+    def test_list_read_delete(self):
+        slug, d = self.pack()
+        s = d / "minecraft" / "screenshots"
+        s.mkdir(); (s / "a.png").write_bytes(b"png"); (s / "notes.txt").write_text("x"); (d / "pack2.png").write_bytes(b"secret")
+        self.assertEqual([x["name"] for x in manage.list_screenshots(slug)], ["a.png"])
+        for bad in ("../../pack2.png", "..\\..\\pack2.png", "notes.txt"):
+            with self.assertRaises(Exception):
+                manage.screenshot(slug, bad)
+        manage.delete_screenshot(slug, "a.png")
+        self.assertEqual(manage.list_screenshots(slug), [])
+
+
 class Updater(unittest.TestCase):
     def test_minecraft_prefixed_versions(self):
         self.assertIs(manage.maven_match("[1.20.1-2,1.20.1-3)", "1.20.1-2.1.0"), True)

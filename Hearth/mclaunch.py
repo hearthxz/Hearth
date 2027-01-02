@@ -94,14 +94,17 @@ def java_ok(path, need):
 
 
 def ensure_java(need, preferred=None, report=lambda m, f=None: None, auto=True):
-    """A Java that fits `need`: your chosen one > system Java > managed download."""
-    for cand in (preferred, "java"):
-        if cand and java_ok(cand, need):
-            return cand
+    """A Java that fits `need`: your chosen one > system Java of that version > managed download."""
+    if preferred and java_ok(preferred, need):
+        return preferred
+    if java_major("java") == need:                     # exact: older Forge and many mods crash on a newer Java
+        return "java"
     mj = managed_java(need)
     if mj and java_ok(mj, need):
         return mj
     if not auto:
+        if java_ok("java", need):
+            return "java"
         raise RuntimeError(f"Java {need} is required. Install it or turn on automatic Java download in Settings.")
     return install_java(need, report)
 
@@ -430,7 +433,9 @@ def game_opts_args(opts, mc):
     elif opts.get("win_w") and opts.get("win_h"):
         a += ["--width", str(int(opts["win_w"])), "--height", str(int(opts["win_h"]))]
     join = (opts.get("join") or "").strip()
-    if join:
+    if opts.get("world"):
+        a += ["--quickPlaySingleplayer", str(opts["world"])]
+    elif join:
         host, _, port = join.rpartition(":") if join.count(":") == 1 else (join, "", "")
         host = host or join
         try:

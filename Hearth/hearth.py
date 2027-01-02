@@ -154,7 +154,7 @@ def reporter(job):
 CRASHES = {}        # game key -> {"ts", "code", "reasons"} of the last unexpected exit
 
 
-def do_launch(slug, vanilla=False, offline=False):
+def do_launch(slug, vanilla=False, offline=False, world=""):
     key = gkey(slug, vanilla)
     job = "game:" + key
     try:
@@ -184,6 +184,7 @@ def do_launch(slug, vanilla=False, offline=False):
         fs = meta.get("fullscreen")                 # per instance: True / False, or not set = the global default
         opts["fullscreen"] = fs if isinstance(fs, bool) else bool(c.get("game_fullscreen"))
         opts["join"] = "" if vanilla else meta.get("join", "")
+        opts["world"] = "" if vanilla else world
         proc = mclaunch.launch(mc, loader, meta["loader_ver"], game_dir, acct,
                                meta.get("java_path") or c.get("java_path"), P.play_ram_mb(meta),
                                meta.get("play_jvm_args", ""), reporter(job), c.get("auto_java", True), opts)
@@ -380,10 +381,11 @@ def start_update_scan(force=False):
             for p in P.list_packs():
                 if p.get("loader") == "vanilla" or not p.get("mods"):
                     continue
-                try:
-                    P.check_updates(p["slug"], cached=not force)
-                except Exception:
-                    pass
+                for check in (lambda: P.check_updates(p["slug"], cached=not force), lambda: P.pack_versions(p["slug"])):
+                    try:
+                        check()
+                    except Exception:
+                        pass
                 time.sleep(0.5)
         finally:
             _scan.update(running=False, last=time.time())
@@ -403,6 +405,26 @@ def spawn(fn, *a):
         except common.Cancelled:
             P.finish_cancelled()
     threading.Thread(target=run, daemon=True).start()
+
+
+_once, _once_lock = set(), threading.Lock()
+
+
+def spawn_once(key, fn, *a):
+    """spawn(), unless the same job is still going: a double click must not install a pack or start the game twice."""
+    with _once_lock:
+        if key in _once:
+            return False
+        _once.add(key)
+
+    def run():
+        try:
+            fn(*a)
+        finally:
+            with _once_lock:
+                _once.discard(key)
+    spawn(run)
+    return True
 
 
 _slow = {"ts": 0}
@@ -559,37 +581,12 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(auth.texture(q["u"]), ctype="image/png", cache=True)
             if u.path == "/api/skinlib":
                 return self.reply(auth.lib_list())
-            if u.path == "/api/musicfile":
-                f, ct = P.song_path(q["id"])
-                size, rng = f.stat().st_size, self.headers.get("Range", "")
-                m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
-                start, end, code = 0, size - 1, 200
-                if m and (m.group(1) or m.group(2)):
-                    if m.group(1):
-                        start = int(m.group(1))
-                        end = int(m.group(2)) if m.group(2) else size - 1
-                    else:
-                        start = max(0, size - int(m.group(2)))
-                    end, code = min(end, size - 1), 206
-                    if start > end:
-                        self.send_response(416)
-                        self.send_header("Content-Range", f"bytes */{size}")
-                        self.send_header("Content-Length", "0")
-                        self.end_headers()
-                        return
-                with open(f, "rb") as fh:
-                    fh.seek(start)
-                    body = fh.read(end - start + 1)
-                self.send_response(code)
-                self.send_header("Content-Type", ct)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Accept-Ranges", "bytes")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                if code == 206:
-                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-                self.end_headers()
-                self.wfile.write(body)
-                return
+            if u.path == "/api/screenshots":
+                return self.reply(manage.list_screenshots(q["slug"]))
+            if u.path == "/api/screenshot":
+                return self.reply(manage.screenshot(q["slug"], q["name"]).read_bytes(), ctype="image/png", cache=True)
+            if u.path == "/api/pack/versions":
+                return self.reply(P.pack_versions(q["slug"]))
             if u.path == "/api/update/check":
                 return self.reply(updater.check(q.get("force") == "1"))
             if u.path == "/api/detail":
@@ -639,16 +636,6 @@ class H(BaseHTTPRequestHandler):
                 return self.reply({"ok": True, "name": name})
             except (ValueError, OSError, KeyError) as e:
                 return self.reply({"error": str(e)}, 400)
-        if self.path == "/api/music/upload":
-            if not self.host_ok() or self.headers.get("X-Hearth") != "1":
-                return self.reply({"error": "forbidden"}, 403)
-            n = int(self.headers.get("Content-Length", 0))
-            if n <= 0 or n > 120_000_000:
-                return self.reply({"error": "Pick a song under 120 MB."}, 400)
-            try:
-                return self.reply({"ok": True, "id": P.add_song(urllib.parse.unquote(self.headers.get("X-Filename", "song.mp3")), self.rfile.read(n))})
-            except ValueError as e:
-                return self.reply({"error": str(e)}, 400)
         if self.path == "/api/bg/upload":
             if not self.host_ok() or self.headers.get("X-Hearth") != "1":
                 return self.reply({"error": "forbidden"}, 403)
@@ -675,14 +662,14 @@ class H(BaseHTTPRequestHandler):
             return self.reply({"error": "bad slug"}, 400)
         p, out = self.path, {"ok": True}
 
-        bg = spawn
+        bg, once = spawn, spawn_once
         try:
             if p == "/api/install":
-                bg(P.do_install, b["src"], str(b["id"]), b.get("icon"), b.get("version") or None)
+                once(f"install:{b['src']}:{b['id']}", P.do_install, b["src"], str(b["id"]), b.get("icon"), b.get("version") or None)
             elif p == "/api/instance/create":
                 out = {"ok": True, "slug": P.create_instance(b["name"], b["mc"], b["loader"], b.get("loader_ver"))}
             elif p == "/api/mod/install":
-                bg(P.do_install_mod, slug, str(b["id"]), b.get("version") or None, b.get("title"), b.get("icon"))
+                once(f"mod:{slug}:{b['id']}", P.do_install_mod, slug, str(b["id"]), b.get("version") or None, b.get("title"), b.get("icon"))
             elif p == "/api/mod/toserver":
                 P.copy_mod_to_server(slug, b["name"])
             elif p == "/api/mod/toggle":
@@ -747,30 +734,41 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/updates/check":
                 start_update_scan(force=True)
             elif p == "/api/game/launch":
-                bg(do_launch, slug, bool(b.get("vanilla")), bool(b.get("offline")))
+                world = str(b.get("world") or "")
+                if world:
+                    manage.world_dir(slug, world)          # refuses anything that isn't a plain folder name
+                once("game:" + gkey(slug, bool(b.get("vanilla"))), do_launch, slug, bool(b.get("vanilla")), bool(b.get("offline")), world)
             elif p == "/api/instance/duplicate":
-                bg(P.do_duplicate, slug)
+                once("dup:" + slug, P.do_duplicate, slug)
             elif p == "/api/mods/update":
                 only = [str(x) for x in b.get("only") or []] or None
-                bg(P.do_update_mods, slug, only, b.get("backup"))
+                once("update:" + slug, P.do_update_mods, slug, only, b.get("backup"))
             elif p == "/api/backup/create":
-                bg(P.do_backup, slug)
+                once("backup:" + slug, P.do_backup, slug)
+            elif p == "/api/backup/restore":
+                once("backup:" + slug, P.do_restore_backup, slug, str(b["name"]))
+            elif p == "/api/pack/update":
+                once("update:" + slug, P.do_update_pack, slug, str(b["version"]))
+            elif p == "/api/screenshot/delete":
+                out = {"ok": True, "trash": manage.delete_screenshot(slug, str(b["name"]))}
             elif p == "/api/backup/delete":
                 P.delete_backup(slug, b["name"])
             elif p == "/api/game/official":
-                bg(do_official, slug, bool(b.get("vanilla")))
+                once("official:" + slug, do_official, slug, bool(b.get("vanilla")))
             elif p == "/api/game/stop":
                 stop_game(gkey(slug, bool(b.get("vanilla"))))
             elif p == "/api/pack/retry":
                 bg(P.do_retry_failed, slug)
             elif p == "/api/server/fixmods":
                 bg(P.do_fix_server_mods, slug)
+            elif p == "/api/server/repair":
+                once("serverfix:" + slug, manage.do_repair_server, slug)
             elif p == "/api/server/crash/clear":
                 P.SERVER_CRASH.pop(slug, None)
             elif p == "/api/server/create":
-                bg(P.do_create_server, slug, int(b["ram_mb"]), bool(b.get("eula")))
+                once("server:" + slug, P.do_create_server, slug, int(b["ram_mb"]), bool(b.get("eula")))
             elif p == "/api/update/install":
-                bg(updater.do_update)
+                once("update:app", updater.do_update)
             elif p == "/api/shortcut":
                 out = {"ok": True, "path": create_shortcut(slug)}
             elif p == "/api/job/control":
@@ -782,19 +780,17 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/server/eula":
                 P.accept_eula(slug)
             elif p == "/api/launchers/import":
-                bg(P.do_import_launcher, b["path"])
+                once("import:" + str(b["path"]), P.do_import_launcher, b["path"], bool(b.get("worlds")))
             elif p == "/api/server/start":
                 P.start_server(slug)
             elif p == "/api/server/stop":
                 P.send(slug, "stop")
             elif p == "/api/server/restart":
-                bg(P.restart_server, slug)
+                once("restart:" + slug, P.restart_server, slug)
             elif p == "/api/server/cmd":
                 P.send(slug, b["text"])
             elif p == "/api/cf/test":
                 P.cf_test(b.get("key"))
-            elif p == "/api/music/delete":
-                P.delete_song(b["id"])
             elif p == "/api/bg/clear":
                 P.clear_bg()
             elif p == "/api/settings":
@@ -869,6 +865,9 @@ class H(BaseHTTPRequestHandler):
                     return self.reply({"error": "Stop the server first"}, 400)
                 if game_running(slug) or game_running(slug + ":vanilla"):
                     return self.reply({"error": "Close Minecraft first"}, 400)
+                busy = next((j for j in P.job_list() if j.get("slug") == slug and not j["done"] and j["active"]), None)
+                if busy:
+                    return self.reply({"error": "Hearth is still working on this instance. Wait for it or cancel it in Downloads first."}, 400)
                 out = {"ok": True, "trash": manage.delete_instance(slug)}     # recoverable for 7 days
             elif p == "/api/cache/clear":
                 shutil.rmtree(P.CACHE, ignore_errors=True)
@@ -939,7 +938,6 @@ def on_closing():
 def run_window(url):
     try:                                   # best: native OS webview (lowest RAM)
         import webview
-        os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
         WINDOW["w"] = webview.create_window(APP, url, width=1280, height=820, min_size=(960, 620),
                                             background_color="#0b0d12")
         try:
@@ -956,7 +954,7 @@ def run_window(url):
         subprocess.run([exe, f"--app={url}", f"--user-data-dir={HOME / 'window'}",
                         "--window-size=1280,820", "--no-first-run", "--disable-extensions",
                         "--disable-sync", "--disable-background-networking",
-                        "--renderer-process-limit=1", "--autoplay-policy=no-user-gesture-required", "--disable-features=Translate,MediaRouter"])
+                        "--renderer-process-limit=1", "--disable-features=Translate,MediaRouter"])
         return
     webbrowser.open(url)                   # last resort: default browser
     print("Opened in your default browser. Close this process to quit.")

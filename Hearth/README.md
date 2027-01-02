@@ -45,11 +45,11 @@ Account tokens are stored in ~/.hearth/accounts.json (owner-only permissions whe
 - **Launch animation** – animated splash on start.
 - **More customisation** – fonts, interface size, preset or your own background image (with darken/blur).
 - **CurseForge key** – Discover > CurseForge has a guided box that tests the key before saving it.
-- **Sound** – a soft startup chime, gentle interface sounds and calm generated background music (pauses while you play). Volumes and on/off in Settings > Sound, plus a Music button in the sidebar. A *Reduced effects* switch is in Settings > Performance.
+- **Liquid glass look** – animated glass panels over soft moving light. Settings > Appearance has a *Solid* look, and Settings > Performance a *Reduced effects* switch for slower PCs.
+- **Servers that look after themselves** – if a server stops because of a mod, its memory, Java or a used port, Hearth repairs it and tells you when to start it again. Automatic backups and restarts are on the server's Resources page.
 - **Server** – EULA is accepted with one click on the server page; Properties has switches for online mode, whitelist, PvP, hardcore, mob spawning and more (saved instantly).
 - **Your own instances** – Add mods tab searches Modrinth *and* CurseForge (needs the free key) and takes dropped `.jar` files. Library > Import can also copy instances from the CurseForge app or Prism/MultiMC.
 - **Endless lists** – Discover and Add mods keep loading as you scroll; sort by popular/updated/newest and filter by Minecraft version.
-- **Your own music** – Settings > Sound > Add your own song. Pick any song, shuffle all of them, or switch back to Hearth ambient; songs stay in `~/.hearth/music`.
 - **Downloads tab** – everything Hearth fetches shows up with progress; pause, resume or cancel any of it (also from the pop-up notifications). Cancelling cleans up half-installed packs.
 - **Project pages** – click any modpack or mod to read its full description, screenshots and details (like Modrinth / CurseForge) before installing.
 

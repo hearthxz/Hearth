@@ -8,7 +8,7 @@
   .mrpack export, storage overview and safe cache cleanup.
 Nothing here deletes user data outright: deletes go to Hearth's trash first.
 """
-import gzip, hashlib, io, json, os, re, shutil, struct, threading, time, urllib.parse, zipfile
+import gzip, hashlib, io, json, os, re, shutil, struct, sys, threading, time, urllib.parse, zipfile
 from pathlib import Path
 
 from common import HOME, PACKS, CACHE, SHARED, JAVAS, http, HttpError, safe_path, write_json, friendly, cfg
@@ -692,7 +692,8 @@ def do_fix_missing(slug, modid, side="client"):
                           "or add its .jar yourself.", done=True, err=True)
             return
         P.setjob(job, f"Installing {proj['title']}…", title=proj["title"], icon=proj.get("icon_url"))
-        names = P.install_mod(slug, proj["id"], job=job)
+        v = P.pick_version(proj["id"], meta["mc"], meta["loader"])      # exact version: also replaces a copy that is too old
+        names = P.install_mod(slug, proj["id"], job=job, version_id=v and v["id"])
         if side == "server":
             _to_server(slug, modid)
         P.setjob(job, ("Installed " + ", ".join(names)) if names else f"{proj['title']} is already installed", done=True)
@@ -785,6 +786,110 @@ def diagnose_server(lines):
     out += [{**r, "fix": r["fix"] if r["fix"] in ("health", "java") else "memory_server" if r["fix"] == "memory" else None}
             for r in diagnose(lines) if "native library" not in r["title"] and "graphics driver" not in r["title"]]
     return out
+
+
+# ================================================================== server repair
+def _free_port(slug):
+    """The next port that no other program and no other Hearth server uses."""
+    import socket
+    used = {P.server_port(d.name) for d in PACKS.iterdir() if d.name != slug and (d / "server").is_dir()}
+    start = P.server_port(slug)
+    for port in range(start + 1, min(start + 200, 65535)):
+        if port in used:
+            continue
+        with socket.socket() as s:
+            try:
+                s.bind(("0.0.0.0", port))
+                return port
+            except OSError:
+                continue
+    return None
+
+
+def _repair_mods(slug):
+    """Sort out the server's mods the way the Fix buttons do. Returns what was done."""
+    done, tried, saved = [], set(), False
+    try:
+        off = P.disable_client_only(slug)
+        if off:
+            done.append(f"Turned off {len(off)} mod{'s' if len(off) > 1 else ''} that only work in the game")
+    except (HttpError, OSError) as e:
+        print(f"server repair, client-only check: {e}", file=sys.stderr)
+    for _ in range(4):                                     # a mod installed now can need others itself
+        again = False
+        for i in health(slug, "server")["issues"]:
+            fix, kind = i.get("fix") or {}, i["kind"]
+            what = (fix.get("action"), fix.get("id") or fix.get("file"))
+            if what in tried or not (i["level"] == "error" or kind in ("depver", "side")):
+                continue
+            tried.add(what)
+            if fix.get("action") == "install":
+                do_fix_missing(slug, fix["id"], "server")
+                if _file_providing(slug, "server", fix["id"]):
+                    done.append(("Updated " if kind == "depver" else "Added the missing mod ") + fix["id"])
+                    again = True
+            elif fix.get("action") in ("disable", "enable"):
+                if not (P.mods_dir(slug, "server") / fix["file"]).exists():
+                    continue                               # an earlier step already changed it
+                if kind == "conflict" and not saved and (PACKS / slug / "server" / (P.read_props(slug)["values"].get("level-name") or "world")).is_dir():
+                    P.backup_world(slug)                   # blocks of a mod that is off disappear from the world
+                    saved = True
+                    done.append("Backed up the world")
+                P.toggle_mod(slug, "server", fix["file"])
+                done.append(("Turned off " if fix["action"] == "disable" else "Turned on ") + fix["file"].removesuffix(".disabled"))
+                again = True
+        if not again:
+            break
+    return done
+
+
+def repair_server(slug, reasons, report=lambda m: None, mods=True):
+    """Fix what stopped a server, as far as that is possible without touching its world. Returns what was done."""
+    meta, done = P.read_meta(slug), []
+    for r in reasons:
+        if r["fix"] == "port":
+            port = _free_port(slug)
+            if port:
+                P.write_props(slug, {"server-port": port})
+                done.append(f"Moved the server to port {port}, because another program uses the old one. Friends join with :{port} now")
+        elif r["fix"] == "memory_server":
+            ram, cap = P.pack_ram_mb(meta), int(P.total_ram_gb() * 1024 * 0.6) // 512 * 512
+            new = min(ram // 2, cap) if "too high" in r["title"] else min(ram + 2048, cap)
+            if new >= 1024 and (new < ram if "too high" in r["title"] else new > ram):
+                P.update_meta(slug, lambda m: m.update(ram_mb=new))
+                done.append(f"Changed the server's memory from {ram / 1024:g} to {new / 1024:g} GB")
+        elif r["fix"] == "java" and meta.get("java_path"):
+            P.update_meta(slug, lambda m: m.pop("java_path", None))
+            done.append("Went back to the Java that fits this Minecraft version")
+        elif "loader's files" in r["title"]:
+            report("Downloading the server files again…")
+            P.do_create_server(slug, P.pack_ram_mb(meta), P.eula_ok(slug))
+            if not (P.jobs.get("server:" + slug) or {}).get("err"):
+                done.append("Downloaded the server files again")
+    if mods and meta["loader"] != "vanilla" and (not reasons or any(r["fix"] in ("health", "clientmods") for r in reasons)):
+        report("Checking the server's mods…")
+        done += _repair_mods(slug)
+    return done
+
+
+def do_repair_server(slug, mods=True):
+    """Runs by itself after a crash (Server > Resources), or from the button. The result stays on the server page."""
+    job, crash = "serverfix:" + slug, P.SERVER_CRASH.get(slug)
+    if not crash or crash.get("fixing"):
+        return False
+    crash["fixing"], done = True, []
+    try:
+        meta = P.read_meta(slug)
+        P.setjob(job, "The server stopped. Looking for the problem…", kind="server", slug=slug, title=meta.get("name"), icon=meta.get("icon"))
+        done = repair_server(slug, crash["reasons"], lambda m: P.setjob(job, m), mods)
+        P.setjob(job, "Server fixed – you can start it now" if done and crash["reasons"] else
+                 "Possible cause removed – try starting the server" if done else
+                 "Hearth couldn't fix this by itself. The server page says what happened", done=True, err=not done)
+    except Exception as e:
+        P.fail(job, "Couldn't repair the server", e)
+    finally:
+        crash.update(fixing=False, tried=True, fixed=done)
+    return bool(done)
 
 
 # ================================================================== config files
@@ -985,6 +1090,28 @@ def do_backup_world(slug, folder):
         P.setjob(job, f"World backed up ({n})", done=True)
     except Exception as e:
         P.fail(job, "Backup failed", e)
+
+
+# ================================================================== screenshots
+def _shots(slug):
+    return PACKS / slug / "minecraft" / "screenshots"
+
+
+def list_screenshots(slug):
+    d = _shots(slug)
+    out = [{"name": e.name, "size": e.stat().st_size, "mtime": int(e.stat().st_mtime)}
+           for e in (os.scandir(d) if d.is_dir() else []) if e.is_file() and e.name.lower().endswith(".png")]
+    return sorted(out, key=lambda s: -s["mtime"])
+
+
+def screenshot(slug, name):
+    if "/" in name or "\\" in name or not name.lower().endswith(".png"):
+        raise ValueError("bad screenshot name")
+    return safe_path(_shots(slug), name)
+
+
+def delete_screenshot(slug, name):
+    return trash(screenshot(slug, name), name, "screenshot", slug)
 
 
 # ================================================================== trash (recoverable deletes)

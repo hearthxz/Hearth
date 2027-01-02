@@ -2,6 +2,26 @@
 
 Every release needs a section here – its text becomes the release notes and the "update available" message inside Hearth.
 
+## 3.2.0
+- New look: the whole app is liquid glass, with soft moving light behind it and smoother animations. Prefer it plain? Settings > Appearance > Solid. Reduced effects still turns it all off.
+- New app icon.
+- New: servers repair themselves. If a server stops because of a missing, doubled or game-only mod, too little memory, the wrong Java or a port that's in use, Hearth fixes it and tells you when you can start it again. The switch is under Server > Resources.
+- New: automatic server backups and a restart after a crash, both under Server > Resources.
+- New: restore a world or server backup with one click. The server world it replaces goes to the trash, and singleplayer worlds come back as a copy.
+- New: update a modpack to a newer version, or pick any version. Your worlds, settings and the mods you added stay.
+- New: a Screenshots tab, and Play straight into a world.
+- New: quick commands on the server page (time, weather, who is online and more) and a menu for each player.
+- New: drop mods, modpacks and resource packs anywhere on the window. Importing from another launcher can bring your worlds along.
+- New: servers for Quilt instances.
+- Removed: startup sound, interface sounds and background music.
+- Fixed: Discover ignored a search or a switch to CurseForge while it was still loading.
+- Fixed: one failed load while scrolling replaced all results with an error, and the popular packs and version filter could stay empty until Hearth was restarted.
+- Fixed: adding a mod could download a second copy of a mod the modpack already has, which stops the game.
+- Fixed: one unavailable extra mod stopped the whole installation.
+- Fixed: when a server restart failed, Hearth said nothing and the server stayed off.
+- Fixed: a short Microsoft outage no longer signs you out.
+- Fixed: menus and windows were cut off or misplaced with a larger interface size.
+
 ## 3.1.2
 - Fixed: a server could say a mod is missing, while "Install" answered that it is already installed. The mod was in the game but not on the server; Hearth now copies it to the server. A mod whose file was deleted can be installed again too.
 

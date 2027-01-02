@@ -19,48 +19,6 @@ SLUG_RE = re.compile(r"^[a-z0-9._-]+$")
 FONTS = ("modern", "rounded", "techy", "classic", "clean", "mono")
 BG_PRESETS = ("aurora", "sunset", "ocean", "forest", "nebula", "ember", "grid", "mesh")
 BG_DIR = HOME / "bg"
-MUSIC_DIR = HOME / "music"
-MUSIC_TYPES = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4",
-               ".aac": "audio/aac", ".flac": "audio/flac", ".opus": "audio/ogg", ".webm": "audio/webm"}
-
-
-def list_songs():
-    out = []
-    if MUSIC_DIR.exists():
-        for f in sorted(MUSIC_DIR.iterdir(), key=lambda x: x.stat().st_mtime):
-            if f.suffix.lower() in MUSIC_TYPES and f.is_file():
-                out.append({"id": f.name, "name": f.stem, "size": f.stat().st_size})
-    return out
-
-
-def add_song(filename, data):
-    base = os.path.basename(filename)
-    ext = Path(base).suffix.lower()
-    if ext not in MUSIC_TYPES:
-        raise ValueError("Pick an audio file: mp3, ogg, wav, m4a, flac, aac or opus.")
-    name = re.sub(r"[^\w.+ -]", "_", Path(base).stem).strip(" .")[:60] or "song"
-    MUSIC_DIR.mkdir(parents=True, exist_ok=True)
-    dest, i = MUSIC_DIR / (name + ext), 2
-    while dest.exists():
-        dest, i = MUSIC_DIR / f"{name} {i}{ext}", i + 1
-    dest.write_bytes(data)
-    return dest.name
-
-
-def song_path(sid):
-    f = MUSIC_DIR / os.path.basename(sid)
-    if f.suffix.lower() not in MUSIC_TYPES or not f.is_file():
-        raise ValueError("No such song.")
-    return f, MUSIC_TYPES[f.suffix.lower()]
-
-
-def delete_song(sid):
-    song_path(sid)[0].unlink()
-    with common.cfg_edit:
-        c = cfg()
-        if (c.get("audio") or {}).get("song") == sid:
-            c["audio"]["song"] = "ambient"
-            save_cfg(c)
 
 
 def save_bg(data):
@@ -836,6 +794,15 @@ def install_loader(meta, srv, java="java"):
         download(f"https://meta.fabricmc.net/v2/versions/loader/{mc}/{v}/{inst}/server/jar",
                  srv / "server.jar")
         return ["-jar", "server.jar"]
+    if loader == "quilt":
+        inst = srv / "quilt-installer.jar"
+        download(http("https://meta.quiltmc.org/v3/versions/installer")[0]["url"], inst)
+        r = subprocess.run([java, "-jar", inst.name, "install", "server", mc, v, "--download-server", "--install-dir=."],
+                           cwd=srv, capture_output=True, encoding="utf-8", errors="replace", creationflags=mclaunch.NOWIN)
+        inst.unlink(missing_ok=True)
+        if r.returncode != 0 or not (srv / "quilt-server-launch.jar").exists():
+            raise RuntimeError("Loader installer failed:\n" + (r.stdout + r.stderr)[-600:])
+        return ["-jar", "quilt-server-launch.jar"]
     if loader in ("forge", "neoforge"):
         if loader == "forge":
             ver = f"{mc}-{v}"
@@ -857,8 +824,7 @@ def install_loader(meta, srv, java="java"):
         if not jar:
             raise RuntimeError("Could not find the installed server launcher")
         return ["-jar", os.path.basename(jar)]
-    raise RuntimeError(f"Hearth can't build {loader.capitalize()} servers yet. Fabric, Forge, NeoForge and vanilla "
-                       "servers are supported.")
+    raise RuntimeError(f"Hearth can't build {loader.capitalize()} servers yet.")
 
 
 def server_java(meta, report=lambda m, f=None: None):
@@ -1002,6 +968,8 @@ def _start_server(slug):
         raise ValueError("Accept the Minecraft EULA first (button on the server page).")
     d = PACKS / slug
     meta = read_meta(slug)
+    if (SERVER_CRASH.get(slug) or {}).get("fixing"):
+        raise ValueError("Hearth is still repairing this server. Try again in a moment.")
     if not meta.get("cmd"):
         raise ValueError("This instance has no server yet. Create it on the Server tab.")
     port = server_port(slug)
@@ -1040,14 +1008,25 @@ def _start_server(slug):
             except Exception:
                 why = []
             SERVER_CRASH[slug] = {"ts": int(time.time()), "code": code, "reasons": why}
+            try:
+                if why and not CLOSING and read_meta(slug).get("srv_autofix", True):
+                    manage.do_repair_server(slug, mods=not st.get("was_online"))    # it got online, so its mods do load
+                auto_restart(slug, st)
+            except Cancelled:
+                pass
+            except Exception as e:
+                print(f"automatic restart: {e}", file=sys.stderr)
     threading.Thread(target=pump, daemon=True).start()
 
 
 def _sampler(slug, proc, port):
     """Every 2 s: memory, CPU and a real status ping. Keeps the last 3 minutes for the graphs."""
-    st, last = sstats[slug], None
+    st, last, looked = sstats[slug], None, 0
     while proc.poll() is None and sstats.get(slug) is st:
         now = time.time()
+        if now - looked > 30:
+            looked = now
+            auto_backup(slug, st, now)
         r = sysmon.proc_stats(proc.pid)
         mem = cpu = None
         if r:
@@ -1066,6 +1045,37 @@ def _sampler(slug, proc, port):
         st["state"] = "stopped"
 
 
+def auto_backup(slug, st, now):
+    """Server tab > Resources: a world backup every N hours while the server is online."""
+    try:
+        m = read_meta(slug)
+        h = int(m.get("srv_backup_h") or 0)
+        if h and st.get("state") == "online" and now - st.setdefault("backup_t", st["t0"]) >= h * 3600:
+            st["backup_t"] = now
+            threading.Thread(target=do_backup, args=(slug, int(m.get("srv_backup_keep") or 5)), daemon=True).start()
+    except Exception as e:
+        print(f"automatic backup: {e}", file=sys.stderr)
+
+
+_revived = {}                       # slug -> times Hearth restarted a crashed server
+
+
+def auto_restart(slug, st):
+    """Start a server again after it crashed, at most 3 times in 15 minutes so a broken one doesn't loop."""
+    if not st.get("was_online") or not read_meta(slug).get("srv_autorestart"):
+        return
+    now = time.time()
+    _revived[slug] = [t for t in _revived.get(slug, []) if now - t < 900]
+    if len(_revived[slug]) >= 3:
+        return
+    time.sleep(5)
+    if sstats.get(slug) is not st or CLOSING:           # started or removed by hand meanwhile, or Hearth is closing
+        return
+    _revived[slug].append(now)
+    start_server(slug)
+    logs[slug].append("[Hearth restarted the server after a crash]")
+
+
 def server_stats(slug):
     p, st = procs.get(slug), sstats.get(slug)
     if not p or p.poll() is not None or not st:
@@ -1080,14 +1090,23 @@ def server_stats(slug):
 
 
 def restart_server(slug):
-    send(slug, "stop")
-    p = procs.get(slug)
-    if p:
-        try:
-            p.wait(90)
-        except subprocess.TimeoutExpired:
-            p.kill()
-    start_server(slug)
+    job = "restart:" + slug
+    try:
+        meta = read_meta(slug)
+        setjob(job, "Saving the world and stopping…", kind="server", slug=slug, title=meta.get("name"), icon=meta.get("icon"))
+        send(slug, "stop")
+        p = procs.get(slug)
+        if p:
+            try:
+                p.wait(90)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(10)
+        setjob(job, "Starting the server…")
+        start_server(slug)
+        setjob(job, "Server restarted", done=True)
+    except Exception as e:                              # without this the server just stayed off, with no reason shown
+        fail(job, "Couldn't restart the server", e)
 
 
 def send(slug, text):
@@ -1102,7 +1121,11 @@ def send(slug, text):
             pass
 
 
+CLOSING = []
+
+
 def stop_all_servers(timeout=60):
+    CLOSING.append(1)
     live = [(s, p) for s, p in procs.items() if p.poll() is None]
     for s, _ in live:
         send(s, "stop")
@@ -1245,7 +1268,11 @@ def list_mods(slug, side):
 
 def toggle_mod(slug, side, name):
     f = mod_file(slug, side, name)
-    os.rename(f, f.with_name(name[:-9] if name.endswith(".disabled") else name + ".disabled"))
+    to = f.with_name(name[:-9] if name.endswith(".disabled") else name + ".disabled")
+    if to.exists():                                  # both an enabled and a disabled copy: keep the one just switched
+        import manage
+        manage.delete_mod(slug, side, to.name)
+    os.rename(f, to)
 
 
 PROP_KEYS = {"motd", "server-port", "max-players", "difficulty", "gamemode", "online-mode", "white-list",
@@ -1298,8 +1325,6 @@ def get_settings():
             "launch_mode": c.get("launch_mode", "official"), "launch_chosen": bool(c.get("launch_chosen")),
             "offline_name": c.get("offline_name", ""),
             "theme": c.get("theme") or {"accent": "#ff7a1a", "mode": "dark"},
-            "audio": c.get("audio") or {"ui": True, "uivol": 60, "music": True, "mvol": 25, "song": "ambient"},
-            "songs": list_songs(),
             "lite": bool(c.get("lite")),
             "update_check": c.get("update_check", True),
             "after_launch": c.get("after_launch", "keep"),
@@ -1313,13 +1338,14 @@ def get_settings():
 EXTRA_SETTINGS = {"health_check": True, "backup_before_update": True, "snapshots_keep": 10, "rail_collapsed": False,
                   "mod_update_check": True, "start_page": "home", "game_win_w": 0, "game_win_h": 0,
                   "game_fullscreen": False, "game_jvm_preset": "default", "confirm_close": True,
-                  "show_beta": False, "density": "comfortable"}
+                  "show_beta": False, "density": "comfortable", "ui_style": "glass"}
 EXTRA_CHECK = {"health_check": bool, "backup_before_update": bool, "rail_collapsed": bool, "mod_update_check": bool,
                "game_fullscreen": bool, "confirm_close": bool, "show_beta": bool,
                "snapshots_keep": lambda v: max(1, min(50, int(v))),
                "start_page": lambda v: v if v in ("home", "library", "discover") else "home",
                "game_win_w": lambda v: max(0, min(7680, int(v or 0))), "game_win_h": lambda v: max(0, min(4320, int(v or 0))),
                "game_jvm_preset": lambda v: v if v in ("default", "performance", "lowmem") else "default",
+               "ui_style": lambda v: v if v in ("glass", "solid") else "glass",
                "density": lambda v: v if v in ("comfortable", "compact") else "comfortable"}
 
 
@@ -1347,11 +1373,6 @@ def _save_settings(b):
         c["jvm_args"] = b["jvm_args"].strip()
     if "parallel" in b:
         c["parallel"] = max(1, min(16, int(b["parallel"])))
-    if isinstance(b.get("audio"), dict):
-        a = b["audio"]
-        c["audio"] = {"ui": bool(a.get("ui", True)), "uivol": max(0, min(100, int(a.get("uivol", 60)))),
-                      "music": bool(a.get("music", True)), "mvol": max(0, min(100, int(a.get("mvol", 25)))),
-                      "song": str(a.get("song", "ambient"))[:120]}
     if b.get("lib_sort") in ("recent", "name", "played"):
         c["lib_sort"] = b["lib_sort"]
     if b.get("lib_view") in ("grid", "list"):
@@ -1429,7 +1450,8 @@ PACK_OPTS = {"fav": bool, "group": lambda v: str(v).strip()[:24], "notes": lambd
              "fullscreen": lambda v: None if v in ("", None, "default") else bool(v), "join": lambda v: re.sub(r"[^\w.:-]", "", str(v))[:80],
              "launch_mode": lambda v: v if v in ("", "official", "offline", "hearth") else "",
              "jvm_preset": lambda v: v if v in ("", "default", "performance", "lowmem") else "",
-             "health_check": bool}
+             "health_check": bool, "srv_autorestart": bool, "srv_autofix": bool,
+             "srv_backup_h": lambda v: max(0, min(48, int(v or 0))), "srv_backup_keep": lambda v: max(0, min(50, int(v or 0)))}
 
 
 def save_pack_settings(slug, b):
@@ -1446,7 +1468,7 @@ def _save_pack_settings(slug, b):
     for k, conv in PACK_OPTS.items():
         if k in b:
             v = conv(b[k])
-            if v is None or (v in ("", 0) and k not in ("fav", "fullscreen", "health_check")):
+            if v is None or (v in ("", 0) and k not in ("fav", "fullscreen", "health_check", "srv_autorestart", "srv_autofix")):
                 m.pop(k, None)
             else:
                 m[k] = v
@@ -1621,6 +1643,7 @@ def install_mod(slug, pid, seen=None, job=None, version_id=None):
     seen = set() if seen is None else seen
     if pid in seen:
         return []
+    as_dep = bool(seen)                                   # called for a mod that another one requires
     seen.add(pid)
     meta = read_meta(slug)
     if not version_id and any(a["project_id"] == pid and (mods_dir(slug, "client") / a["file"]).exists()
@@ -1637,7 +1660,12 @@ def install_mod(slug, pid, seen=None, job=None, version_id=None):
     done = []
     for dep in v.get("dependencies", []):
         if dep.get("dependency_type") == "required" and dep.get("project_id"):
-            done += install_mod(slug, dep["project_id"], seen, job)
+            try:
+                done += install_mod(slug, dep["project_id"], seen, job)
+            except Cancelled:
+                raise
+            except Exception as e:                     # the mod itself may still work; the mod check shows what's missing
+                done.append(f"(a required mod couldn't be added: {friendly(e)})")
     if job:
         setjob(job, f"Installing {proj['title']}…")
     f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
@@ -1647,7 +1675,10 @@ def install_mod(slug, pid, seen=None, job=None, version_id=None):
         get_file([f["url"]], dest, (f.get("hashes") or {}).get("sha1"))
         return done + [proj["title"]]
     server_ok = proj.get("server_side") != "unsupported"
+    had = (mods_dir(slug, "client") / name).exists()
     fetch_mod(slug, [f["url"]], name, (f.get("hashes") or {}).get("sha1"))
+    if not one_copy(slug, name, as_dep and not version_id, had):
+        return done
     if version_id:                                     # replacing a version: remove the old file of this project
         drop_old_files(slug, [a["file"] for a in meta.get("added", []) if a["project_id"] in (pid, proj.get("id")) and a["file"] != name])
     if meta.get("server_ready") and server_ok:
@@ -1691,6 +1722,34 @@ def drop_old_files(slug, names):
         forget_file(slug, n)
 
 
+def other_copies(slug, name):
+    """Switched-on files in the game's mods folder that are the same mod as `name` (same mod id, other file)."""
+    import manage
+    me = manage.scan_jar(mods_dir(slug, "client") / name)
+    if not me or not me["id"]:
+        return []
+    return [f for f, on, i in manage.scan_instance(slug) if on and f != name and i and i["id"] == me["id"]]
+
+
+def one_copy(slug, name, dep, had):
+    """A modpack often ships the mod already, under another file name. Two copies stop Minecraft from starting, so:
+    a required mod that is already there stays as it is (returns False: the download isn't needed), and a mod the
+    player picked replaces the old copy, which goes to the trash."""
+    copies = other_copies(slug, name)
+    if not copies:
+        return True
+    if dep:
+        if not had:
+            (mods_dir(slug, "client") / name).unlink(missing_ok=True)
+        return False
+    import manage
+    for f in copies:
+        manage.delete_mod(slug, "client", f)
+        for s in (f, f + ".disabled"):
+            (mods_dir(slug, "server") / s).unlink(missing_ok=True)
+    return True
+
+
 LOADER_NAMES = {"vanilla": "Vanilla", "fabric": "Fabric", "quilt": "Quilt", "forge": "Forge", "neoforge": "NeoForge"}
 
 
@@ -1719,10 +1778,11 @@ def install_cf_mod(slug, mid, seen=None, job=None, file_id=None):
     key = f"cf:{int(mid)}"
     if key in seen:
         return []
+    as_dep = bool(seen)
     seen.add(key)
     meta = read_meta(slug)
     old = next((a for a in meta.get("added", []) if a["project_id"] == key), None)
-    if old and not file_id:
+    if old and not file_id and (mods_dir(slug, "client") / old["file"]).exists():
         return []
     mc, loader = meta["mc"], meta["loader"]
     mod = cf(f"/v1/mods/{int(mid)}")["data"]
@@ -1754,7 +1814,10 @@ def install_cf_mod(slug, mid, seen=None, job=None, file_id=None):
     sha1 = next((h["value"] for h in fl.get("hashes", []) if h.get("algo") == 1), None)
     gv = fl.get("gameVersions", [])
     server_ok = not ("Client" in gv and "Server" not in gv)
+    had = (mods_dir(slug, "client") / name).exists()
     fetch_mod(slug, [fl["downloadUrl"]], name, sha1)
+    if not one_copy(slug, name, as_dep and not file_id, had):
+        return done
     if old and old.get("file") and old["file"] != name:
         drop_old_files(slug, [old["file"]])
     if meta.get("server_ready") and server_ok:
@@ -1986,7 +2049,7 @@ def backups_dir(slug):
     return PACKS / slug / "backups"
 
 
-def backup_world(slug, job=None):
+def backup_world(slug, job=None, auto=False):
     srv = PACKS / slug / "server"
     level = read_props(slug)["values"].get("level-name") or "world"
     wd = srv / level
@@ -1998,35 +2061,106 @@ def backup_world(slug, job=None):
         send(slug, "save-all flush")
         time.sleep(4)
     try:
-        out = backups_dir(slug) / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', level)}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+        out = backups_dir(slug) / f"{'auto-' if auto else ''}{re.sub(r'[^A-Za-z0-9_.-]', '_', level)}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
         out.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        part = out.with_suffix(".part")               # a backup that fails halfway must not look like a good one
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
             for root, _, fs in os.walk(wd):
                 for f in fs:
                     if f != "session.lock":
                         p = Path(root) / f
                         z.write(p, p.relative_to(srv))
+        os.replace(part, out)
     finally:
+        for f in backups_dir(slug).glob("*.part"):
+            f.unlink(missing_ok=True)
         if running:
             send(slug, "save-on")
     return out.name
 
 
-def do_backup(slug):
+def do_backup(slug, keep=0):
+    """keep > 0: an automatic backup; only the newest `keep` automatic ones stay."""
     job = "backup:" + slug
     try:
         setjob(job, "Backing up the server world…", kind="backup", slug=slug, title=read_meta(slug).get("name"))
-        n = backup_world(slug, job)
+        n = backup_world(slug, job, auto=keep > 0)
+        for old in sorted(backups_dir(slug).glob("auto-*.zip"), key=lambda f: f.stat().st_mtime)[:-keep] if keep > 0 else []:
+            old.unlink(missing_ok=True)
         setjob(job, f"Backup saved: {n}", done=True)
     except Exception as e:
         fail(job, "Backup failed", e)
+
+
+_kinds = {}
+
+
+def backup_kind(path):
+    """'world' = a singleplayer world, 'server' = the server's world (both live in the backups folder)."""
+    k = (str(path), os.stat(path).st_mtime_ns)
+    if k not in _kinds:
+        try:
+            with zipfile.ZipFile(path) as z:
+                _kinds[k] = "world" if any(n.startswith("saves/") for n in z.namelist()[:1]) else "server"
+        except (zipfile.BadZipFile, OSError):
+            return "broken"
+    return _kinds[k]
+
+
+def restore_backup(slug, name):
+    """Server world: replaces the current one (which goes to the trash). Singleplayer world: comes back as a copy."""
+    import manage
+    if "/" in name or "\\" in name or not name.endswith(".zip"):
+        raise ValueError("bad backup name")
+    f = backups_dir(slug) / name
+    kind = backup_kind(f)
+    if kind == "broken":
+        raise ValueError("That backup file is damaged.")
+    root = PACKS / slug / ("server" if kind == "server" else "minecraft/saves")
+    with zipfile.ZipFile(f) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        skip = 0 if kind == "server" else 1                    # "world/level.dat" or "saves/<folder>/level.dat"
+        world = names[0].split("/")[skip] if names else ""
+        if not world or any(n.split("/")[skip] != world for n in names):
+            raise ValueError("That backup doesn't contain a world.")
+        if kind == "server":
+            if procs.get(slug) and procs[slug].poll() is None:
+                raise ValueError("Stop the server first.")
+            dest = root / world
+        else:
+            i, dest = 2, root / f"{world} (restored)"
+            while dest.exists():
+                dest, i = root / f"{world} (restored {i})", i + 1
+        tmp = root / (dest.name + ".hearth-restore")
+        shutil.rmtree(tmp, ignore_errors=True)
+        try:
+            for n in names:                                    # unpack next to it first: a failure changes nothing
+                out = safe_path(tmp, "/".join(n.split("/")[skip + 1:]))
+                out.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(n) as src, open(out, "wb") as o:
+                    shutil.copyfileobj(src, o, 1 << 20)
+            if dest.exists():
+                manage.trash(dest, f"Server world before restore ({read_meta(slug).get('name', slug)})", "world", slug)
+            os.replace(tmp, dest)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    return dest.name
+
+
+def do_restore_backup(slug, name):
+    job = f"backup:{slug}:restore"
+    try:
+        setjob(job, "Restoring the world…", kind="backup", slug=slug, title=read_meta(slug).get("name"))
+        setjob(job, f"Restored the world “{restore_backup(slug, name)}”", done=True)
+    except Exception as e:
+        fail(job, "Restore failed", e)
 
 
 def list_backups(slug):
     d = backups_dir(slug)
     if not d.exists():
         return []
-    out = [{"name": e.name, "size": e.stat().st_size, "mtime": int(e.stat().st_mtime)}
+    out = [{"name": e.name, "size": e.stat().st_size, "mtime": int(e.stat().st_mtime), "kind": backup_kind(e.path)}
            for e in os.scandir(d) if e.name.endswith(".zip")]
     return sorted(out, key=lambda b: -b["mtime"])
 
@@ -2101,7 +2235,7 @@ SKIP_IMPORT = {"logs", "crash-reports", "saves", "screenshots", ".mixin.out", "w
                "versions", "libraries", "assets", ".fabric", "minecraftinstance.json", "profile.json"}
 
 
-def import_launcher_instance(path, report=lambda m, f=None: None):
+def import_launcher_instance(path, report=lambda m, f=None: None, worlds=False):
     found = {x["path"]: x for x in find_launcher_instances()}
     inst = found.get(str(path))
     if not inst:
@@ -2126,7 +2260,7 @@ def import_launcher_instance(path, report=lambda m, f=None: None):
     try:
         mc_dir.mkdir(parents=True)
         for item in src.iterdir():
-            if item.name in SKIP_IMPORT:
+            if item.name in SKIP_IMPORT and not (worlds and item.name == "saves"):
                 continue
             if item.is_dir():
                 shutil.copytree(item, mc_dir / item.name, copy_function=cp, dirs_exist_ok=True)
@@ -2143,12 +2277,12 @@ def import_launcher_instance(path, report=lambda m, f=None: None):
     return slug
 
 
-def do_import_launcher(path):
+def do_import_launcher(path, worlds=False):
     job = "import:launcher:" + hashlib.sha1(str(path).encode()).hexdigest()[:8]
     try:
-        setjob(job, "Importing instance…")
-        slug = import_launcher_instance(path, lambda m, f=None: setjob(job, m, progress=f))
-        setjob(job, f"Imported {read_meta(slug)['name']}", done=True)
+        setjob(job, "Importing instance…", kind="import", title=Path(path).name)
+        slug = import_launcher_instance(path, lambda m, f=None: setjob(job, m, progress=f), worlds)
+        setjob(job, f"Imported {read_meta(slug)['name']}", done=True, slug=slug, title=read_meta(slug)["name"])
     except Exception as e:
         fail(job, "Import failed", e)
 
@@ -2211,6 +2345,132 @@ def project_versions(src, pid):
                         "downloads": f.get("downloadCount", 0)})
         out.sort(key=lambda x: x["date"], reverse=True)
     return _ver_cache.put((src, pid), out)
+
+
+def pack_versions(slug):
+    """Versions of the modpack this instance came from, the one installed, and the one Hearth would update to:
+    the newest release for the same Minecraft version, or else the newest release."""
+    m = read_meta(slug)
+    if m.get("src") not in ("modrinth", "curseforge") or not m.get("project_id") or not m.get("version_id"):
+        return {"ok": False}
+    vs = project_versions(m["src"], m["project_id"])
+    cur = next((i for i, v in enumerate(vs) if v["id"] == str(m["version_id"])), None)
+    newer = vs[:cur] if cur is not None else []            # newest first
+    was = vs[cur]["type"] if cur is not None else "release"
+    newer = [v for v in newer if v["type"] == "release" or was != "release" or cfg().get("show_beta")]
+    same = [v for v in newer if m["mc"] in v["mc"]]
+    best = (same or newer or [None])[0]
+    upd = {"id": best["id"], "number": best["number"] if m["src"] == "modrinth" else best["name"], "mc": best["mc"]} if best else None
+    if m.get("pack_update") != upd:
+        update_meta(slug, lambda x: x.update(pack_update=upd) if upd else x.pop("pack_update", None))
+    return {"ok": True, "current": str(m["version_id"]), "update": upd, "versions": vs}
+
+
+KEEP_ON_UPDATE = ("options.txt", "optionsof.txt", "servers.dat")       # the player's own, never overwritten
+
+
+def update_pack(slug, version_id, job):
+    """Move an instance to another version of its modpack. The new version is downloaded completely before anything
+    here changes. Worlds, screenshots, options and mods the player added stay; mods and configs are backed up first."""
+    import manage
+    meta, d = read_meta(slug), PACKS / slug
+    if any(f(slug) for f in RUNNING):
+        raise RuntimeError("Close Minecraft first, then update the modpack.")
+    if procs.get(slug) and procs[slug].poll() is None:
+        raise RuntimeError("Stop the server first, then update the modpack.")
+    pid, tmp = meta["project_id"], unique_slug(slug + "-new")
+    if meta["src"] == "modrinth":
+        v = pick_pack_version(pid, version_id)
+        f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
+        url, ver, install = f["url"], v["version_number"], install_mrpack
+    else:
+        fl = cf(f"/v1/mods/{int(pid)}/files/{int(version_id)}")["data"]
+        url = fl.get("downloadUrl") or f"https://edge.forgecdn.net/files/{fl['id'] // 1000}/{fl['id'] % 1000}/{urllib.parse.quote(fl['fileName'])}"
+        ver, install = fl["displayName"], install_cf_zip
+    nd = PACKS / tmp
+    try:
+        mark_installing(nd)
+        with fetch_zip(url, f"{meta['name']} {ver}", job) as z:
+            install(z, tmp, meta["name"], ver, job)
+        mark_installing(nd)                               # only a staging folder: never show it in the Library
+        new = read_meta(tmp)
+        setjob(job, "Backing up first…")                 # converts worlds for good: save those too
+        manage.snapshot(slug, f"Before updating to {ver}"[:80], mods_only=new["mc"] == meta["mc"])   # another Minecraft
+        setjob(job, "Putting the new version in place…")
+        if any(f(slug) for f in RUNNING):                 # started while the download ran
+            raise RuntimeError("Close Minecraft first, then update the modpack.")
+        _swap_pack(slug, meta, d, nd, new)
+
+        def fn(m):
+            mine = [f for f in m.get("files", []) if os.path.basename(f["path"]) in {a["file"] for a in m.get("added", [])}]
+            paths = {f["path"] for f in new["files"]}
+            m["files"] = new["files"] + [f for f in mine if f["path"] not in paths]
+            for k in ("mc", "loader", "loader_ver", "failed", "failed_files"):
+                m[k] = new.get(k, [])
+            m.update(version=ver, version_id=str(version_id), updates_n=0)
+            for k in ("pack_update", "client_only"):
+                m.pop(k, None)
+            if m.get("server_ready"):
+                m["server_stale"] = True
+        update_meta(slug, fn)
+    finally:
+        shutil.rmtree(nd, ignore_errors=True)
+    _upd_cache.pop(slug, None)
+    return ver, len(new.get("failed", []))
+
+
+def _swap_pack(slug, meta, d, nd, new):
+    import manage
+    mc = d / "minecraft"
+    mine = {a["file"] for a in meta.get("added", [])}
+    off = {i["id"] for _, on, i in manage.scan_instance(slug) if not on and i and i["id"]}      # switched off by the player
+    old = [f["path"] for f in meta.get("files", [])]      # what the old version brought: its list, and jars in its zip
+    for o in ("overrides", "client-overrides", "server-overrides"):
+        old += ["mods/" + j.name for j in (d / o / "mods").glob("*.jar")]
+    for path in old:
+        if os.path.basename(path) in mine:
+            continue
+        for side in ("minecraft", "server"):
+            p = safe_path(d / side, path)
+            p.unlink(missing_ok=True)
+            p.with_name(p.name + ".disabled").unlink(missing_ok=True)
+    fresh, worlds = set(), {w.name for w in (mc / "saves").glob("*")}
+    for dp, _, fn in os.walk(nd / "minecraft"):
+        for n in fn:
+            rel = (Path(dp) / n).relative_to(nd / "minecraft")
+            dst = mc / rel
+            if (rel.as_posix() in KEEP_ON_UPDATE and dst.exists()) or (rel.parts[0] == "saves" and rel.parts[1] in worlds):
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(Path(dp) / n, dst)
+            if rel.parts[0] == "mods":
+                fresh.add(n)
+    ids = {}
+    for f, on, i in manage.scan_instance(slug):
+        if f in fresh and i and i["id"]:
+            ids[i["id"]] = f
+    for f, on, i in manage.scan_instance(slug):           # a mod you added that the modpack now has itself
+        if on and f not in fresh and i and i["id"] in ids:
+            manage.delete_mod(slug, "client", f)
+            (d / "server" / "mods" / f).unlink(missing_ok=True)
+    for i, f in ids.items():
+        if i in off and f.endswith(".jar"):
+            toggle_mod(slug, "client", f)
+    for o in ("overrides", "server-overrides", "client-overrides"):
+        shutil.rmtree(d / o, ignore_errors=True)
+        if (nd / o).exists():
+            os.replace(nd / o, d / o)
+
+
+def do_update_pack(slug, version_id):
+    job = "packupdate:" + slug
+    try:
+        m = read_meta(slug)
+        setjob(job, "Starting…", kind="pack", slug=slug, title=m.get("name"), icon=m.get("icon"))
+        ver, n = update_pack(slug, str(version_id), job)
+        setjob(job, f"Updated to {ver}" + (f" ({n} downloads failed)" if n else ""), done=True)
+    except Exception as e:
+        fail(job, "Modpack update failed", e)
 
 
 def project_detail(src, pid, kind="pack"):

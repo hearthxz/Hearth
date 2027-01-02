@@ -1,15 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Hearth: a flame burning inside a glass block. make_icon.py renders this to icon.png and icon.ico. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22262e"/><stop offset="1" stop-color="#0c0e12"/></linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff8c28" stop-opacity=".3"/><stop offset="1" stop-color="#ff8c28" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1d33"/><stop offset=".55" stop-color="#231528"/><stop offset="1" stop-color="#120d1a"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".6" r=".55"><stop offset="0" stop-color="#ff8a2b" stop-opacity=".75"/><stop offset=".5" stop-color="#ff5a1f" stop-opacity=".25"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".4" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#ffb27a" stop-opacity=".4"/></linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#ffd9b8" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#ff9a52" stop-opacity=".16"/></linearGradient>
+    <linearGradient id="right" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#ff7a30" stop-opacity=".26"/></linearGradient>
+    <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc247"/><stop offset=".5" stop-color="#ff7d1f"/><stop offset="1" stop-color="#f5391c"/></linearGradient>
+    <linearGradient id="in" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0"/><stop offset="1" stop-color="#ffc63d"/></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <ellipse cx="256" cy="400" rx="240" ry="80" fill="url(#glow)"/>
-  <g stroke="#0e3c24" stroke-width="3" stroke-linejoin="round">
-    <polygon points="146,233 256,296 256,420 146,357" fill="#2fb36a"/>
-    <polygon points="256,296 366,233 366,357 256,420" fill="#1d7f4c"/>
-    <polygon points="256,170 366,233 256,296 146,233" fill="#6ee7a0"/>
-  </g>
-  <path fill="#ff7a24" d="M256 92C292 134 322 164 300 214C291 234 274 244 256 244C236 244 219 234 212 214C202 186 232 166 240 140C244 126 250 112 256 92Z"/>
-  <path fill="#ffd65c" d="M256 150C276 178 290 196 280 222C275 234 266 240 256 240C244 240 234 232 232 218C228 200 246 184 256 150Z"/>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="118" fill="url(#glow)"/>
+  <!-- back edges of the block, seen through the glass -->
+  <path d="M256 62 424 159v194L256 450 88 353V159z" fill="#fff" fill-opacity=".05"/>
+  <path d="M256 62v194M256 256 88 353M256 256l168 97" stroke="#fff" stroke-opacity=".14" stroke-width="5" fill="none"/>
+  <!-- flame -->
+  <path d="M262 118c14 52 82 88 82 172 0 56-38 98-88 98s-88-40-88-96c0-40 22-62 36-88 6 20 14 32 28 40-4-48 4-92 30-126z" fill="url(#fl)"/>
+  <path d="M262 232c6 34 38 52 38 94 0 28-19 48-44 48s-44-20-44-47c0-22 13-34 22-50 5 11 10 17 18 21-2-24 1-46 10-66z" fill="url(#in)"/>
+  <!-- front faces -->
+  <path d="M88 159l168 97v194L88 353z" fill="url(#left)"/>
+  <path d="M424 159l-168 97v194l168-97z" fill="url(#right)"/>
+  <path d="M256 62l168 97-168 97L88 159z" fill="url(#top)" fill-opacity=".55"/>
+  <path d="M256 62 424 159v194L256 450 88 353V159z" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M88 159l168 97 168-97M256 256v194" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="12" y="12" width="488" height="488" rx="114" fill="none" stroke="url(#rim)" stroke-width="7"/>
 </svg>
